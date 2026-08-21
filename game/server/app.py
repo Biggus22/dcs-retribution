@@ -5,6 +5,7 @@ from . import (
     controlpoints,
     debuggeometries,
     eventstream,
+    exclusionzones,
     flights,
     frontlines,
     game,
@@ -22,6 +23,7 @@ app = FastAPI()
 app.include_router(controlpoints.router)
 app.include_router(debuggeometries.router)
 app.include_router(eventstream.router)
+app.include_router(exclusionzones.router)
 app.include_router(flights.router)
 app.include_router(frontlines.router)
 app.include_router(game.router)

@@ -1,11 +1,20 @@
 import argparse
 import logging
 import ntpath
+import os
 import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+# In --dev mode the UI is served from the React dev server (http://localhost:3000),
+# which requires CORS to be enabled to reach the backend. Enable it automatically so
+# the dev server is usable without manual configuration. This must run before the
+# game.server package is imported, since app.py reads cors_allow_debug_server at
+# import time to build the CORS allow-list.
+if "--dev" in sys.argv:
+    os.environ.setdefault("CORS_ALLOW_DEBUG_SERVER", "true")
 
 import yaml
 from PySide6 import QtWidgets

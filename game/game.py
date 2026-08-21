@@ -30,6 +30,7 @@ from . import naming, persistency
 from .ato import Flight
 from .ato.flighttype import FlightType
 from .campaignloader import CampaignAirWingConfig
+from .theater.player import Player
 from .coalition import Coalition
 from .db.gamedb import GameDb
 from .dcs.countries import country_with_name
@@ -39,6 +40,7 @@ from .profiling import logged_duration
 from .settings import Settings
 from .spatialindex import LiveUnitIndex
 from .theater import ConflictTheater, Player
+from .theater.exclusionzone import ExclusionZone
 from .theater.bullseye import Bullseye
 from .theater.theatergroundobject import (
     EwrGroundObject,
@@ -126,6 +128,14 @@ class Game:
         self.message("Game Start", "-" * 40)
         # Culling Zones are for areas around points of interest that contain things we may not wish to cull.
         self.__culling_zones: List[Point] = []
+        # User-defined polygons in which the autoplanner will not plan attacks.
+        # Keyed by the side the exclusion applies to so each coalition can have
+        # its own set of no-strike areas.
+        self.exclusion_zones: dict[Player, list[ExclusionZone]] = {
+            Player.BLUE: [],
+            Player.RED: [],
+            Player.NEUTRAL: [],
+        }
         self.__destroyed_units: list[dict[str, Union[float, str]]] = []
         self.savepath = ""
         self.current_unit_id = 0
@@ -183,6 +193,14 @@ class Game:
             self.laser_code_registry = LaserCodeRegistry()
             for front_line in self.theater.conflicts():
                 front_line.laser_code = self.laser_code_registry.alloc_laser_code()
+        # Migrate pre-per-side exclusion zones (a flat list) to the per-side dict.
+        old_zones = getattr(self, "exclusion_zones", None)
+        if isinstance(old_zones, list):
+            self.exclusion_zones = {
+                Player.BLUE: old_zones,
+                Player.RED: [],
+                Player.NEUTRAL: [],
+            }
         # Regenerate any state that was not persisted.
         self.on_load()
 
@@ -486,6 +504,12 @@ class Game:
         # Update statistics
         self.game_stats.update(self)
 
+        # Remove exclusion zones that a front line has advanced into. Front lines
+        # shift as the ground war progresses, so a zone that was valid when drawn
+        # can later cover a front. Such zones are meaningless (CAS/BAI must fight
+        # along fronts) and are auto-removed with a notice to the player.
+        self.prune_exclusion_zones_on_front_lines()
+
         # Plan flights & combat for next turn
         with logged_duration("Threat zone computation"):
             self.compute_threat_zones(events)
@@ -512,6 +536,30 @@ class Game:
 
     def message(self, title: str, text: str = "") -> None:
         self.informations.append(Information(title, text, turn=self.turn))
+
+    def prune_exclusion_zones_on_front_lines(self) -> None:
+        """Delete any exclusion zone a front line has advanced into.
+
+        Front lines are dynamic; a zone drawn over empty terrain can later cover a
+        front, which would make the no-strike area invalid. Such zones are removed
+        automatically and the player is notified via the in-game message log.
+        """
+        from game.theater.exclusionzone import front_line_samples
+
+        samples = front_line_samples(self.theater)
+        if not samples:
+            return
+        for side in list(self.exclusion_zones):
+            kept = []
+            for zone in self.exclusion_zones[side]:
+                if any(zone.polygon.contains(point) for point in samples):
+                    self.message(
+                        "Exclusion zone removed",
+                        f"'{zone.name}' overlapped a front line and was removed.",
+                    )
+                    continue
+                kept.append(zone)
+            self.exclusion_zones[side] = kept
 
     @property
     def current_turn_time_of_day(self) -> TimeOfDay:
