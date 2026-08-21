@@ -26,6 +26,7 @@ import {
   Tgo,
   ThreatZones,
   UnculledZone,
+  _liberationApi,
 } from "./liberationApi";
 import { navMeshUpdated } from "./navMeshSlice";
 import { updateTgo } from "./tgosSlice";
@@ -58,6 +59,7 @@ interface GameUpdateEvents {
   reset_on_map_center: LatLng | null;
   game_unloaded: boolean;
   new_turn: boolean;
+  planning_updated: boolean;
 }
 
 export const handleStreamedEvents = (
@@ -152,5 +154,16 @@ export const handleStreamedEvents = (
 
   if (events.new_turn) {
     reloadGameState(dispatch, true);
+  }
+
+  if (events.planning_updated) {
+    reloadGameState(dispatch, true);
+  }
+
+  // Exclusion zones can be mutated server-side (e.g. auto-pruned when a front
+  // line advances into one during turn initialization), so refresh the zone
+  // list whenever the game state is refreshed to keep the map in sync.
+  if (events.new_turn || events.planning_updated) {
+    dispatch(_liberationApi.util.invalidateTags(["ExclusionZones"]));
   }
 };

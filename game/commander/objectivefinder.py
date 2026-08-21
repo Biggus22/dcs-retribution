@@ -43,6 +43,35 @@ class ObjectiveFinder:
         self.game = game
         self.is_player = is_player
 
+    def _is_valid_attack_target(self, target: MissionTarget) -> bool:
+        """Returns True if the autoplanner is allowed to attack the target.
+
+        A target is rejected when it lies beyond the configured maximum attack
+        range from the nearest friendly control point, or when it falls inside a
+        user-defined exclusion zone. Both constraints apply symmetrically to the
+        OWNFOR and OPFOR autoplanners.
+        """
+        return self._is_within_attack_range(target) and not self._is_in_exclusion_zone(
+            target
+        )
+
+    def _is_within_attack_range(self, target: MissionTarget) -> bool:
+        max_range = getattr(self.game.settings, "max_attack_range_nm", 0)
+        if max_range == 0:
+            return True
+        distance = min(target.distance_to(cp) for cp in self.friendly_control_points())
+        return distance <= nautical_miles(max_range).meters
+
+    def _is_in_exclusion_zone(self, target: MissionTarget) -> bool:
+        zones_by_side = getattr(self.game, "exclusion_zones", {})
+        zones = zones_by_side.get(self.is_player, [])
+        if not zones:
+            return False
+        from shapely.geometry import Point as ShapelyPoint
+
+        shapely_point = ShapelyPoint(target.position.x, target.position.y)
+        return any(zone.polygon.contains(shapely_point) for zone in zones)
+
     def enemy_air_defenses(self) -> Iterator[IadsGroundObject]:
         """Iterates over all enemy SAM sites."""
         for cp in self.enemy_control_points():
@@ -51,7 +80,8 @@ class ObjectiveFinder:
                     continue
 
                 if isinstance(ground_object, IadsGroundObject):
-                    yield ground_object
+                    if self._is_valid_attack_target(ground_object):
+                        yield ground_object
 
     def enemy_ships(self) -> Iterator[NavalGroundObject]:
         for cp in self.enemy_control_points():
@@ -62,7 +92,8 @@ class ObjectiveFinder:
                 if ground_object.is_dead:
                     continue
 
-                yield ground_object
+                if self._is_valid_attack_target(ground_object):
+                    yield ground_object
 
     def threatening_ships(self) -> Iterator[NavalGroundObject]:
         """Iterates over enemy ships near friendly control points.
@@ -127,6 +158,8 @@ class ObjectiveFinder:
 
                 if ground_object.is_dead:
                     continue
+                if not self._is_valid_attack_target(ground_object):
+                    continue
                 if ground_object.name in found_targets:
                     continue
                 ranges: list[float] = []
@@ -161,11 +194,18 @@ class ObjectiveFinder:
                 continue
             for ground_object in enemy_cp.ground_objects:
                 if isinstance(ground_object, MotorpoolGroundObject):
-                    candidates.append(ground_object)
+                    if self._is_valid_attack_target(ground_object):
+                        candidates.append(ground_object)
         yield from self._targets_by_range(candidates)
 
     def front_lines(self) -> Iterator[FrontLine]:
-        """Iterates over all active front lines in the theater."""
+        """Iterates over all active front lines in the theater.
+
+        Front lines are intentionally not excluded by exclusion zones: they are
+        dynamic (they shift as the ground war progresses) and CAS/BAI must be
+        able to fight along them. Drawing a zone over a front line is instead
+        rejected at creation time (see the exclusion-zones API).
+        """
         yield from self.game.theater.conflicts()
 
     def vulnerable_control_points(self) -> Iterator[ControlPoint]:
@@ -217,26 +257,32 @@ class ObjectiveFinder:
                 control_point.allocated_aircraft(parking_type).total_present
                 >= min_aircraft
             ):
-                airfields.append(control_point)
+                if self._is_valid_attack_target(control_point):
+                    airfields.append(control_point)
         return self._targets_by_range(airfields)
 
     def convoys(self) -> Iterator[Convoy]:
         if self.game.settings.perf_disable_convoys:
             return
+        # Convoys are not excluded by exclusion zones: they are mobile and their
+        # routes change, so a static no-strike area is not meaningful for them.
         for front_line in self.front_lines():
-            yield from self.game.coalition_for(
+            for convoy in self.game.coalition_for(
                 self.is_player
             ).transfers.convoys.travelling_to(
                 front_line.control_point_hostile_to(self.is_player)
-            )
+            ):
+                yield convoy
 
     def cargo_ships(self) -> Iterator[CargoShip]:
         for front_line in self.front_lines():
-            yield from self.game.coalition_for(
+            for cargo_ship in self.game.coalition_for(
                 self.is_player
             ).transfers.cargo_ships.travelling_to(
                 front_line.control_point_hostile_to(self.is_player)
-            )
+            ):
+                if self._is_valid_attack_target(cargo_ship):
+                    yield cargo_ship
 
     def friendly_control_points(self) -> Iterator[ControlPoint]:
         """Iterates over all friendly control points."""
