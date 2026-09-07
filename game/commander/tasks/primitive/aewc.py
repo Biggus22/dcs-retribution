@@ -11,9 +11,8 @@ from game.theater import MissionTarget
 @dataclass
 class PlanAewc(PackagePlanningTask[MissionTarget]):
     def preconditions_met(self, state: TheaterState) -> bool:
-        if (
+        if not state.context.settings.auto_ato_behavior_awacs_for(
             state.context.coalition.player.is_blue
-            and not state.context.settings.auto_ato_behavior_awacs
         ):
             return False
         if not super().preconditions_met(state):
@@ -26,7 +25,6 @@ class PlanAewc(PackagePlanningTask[MissionTarget]):
 
     def propose_flights(self) -> None:
         self.propose_flight(FlightType.AEWC, 1)
-        self.propose_flight(FlightType.ESCORT, 2)
 
     @property
     def asap(self) -> bool:

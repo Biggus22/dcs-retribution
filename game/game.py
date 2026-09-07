@@ -41,6 +41,7 @@ from .settings import Settings
 from .spatialindex import LiveUnitIndex
 from .theater import ConflictTheater, Player
 from .theater.exclusionzone import ExclusionZone
+from .theater.offensivequeue import OffensiveQueueEntry
 from .theater.bullseye import Bullseye
 from .theater.theatergroundobject import (
     EwrGroundObject,
@@ -136,6 +137,15 @@ class Game:
             Player.RED: [],
             Player.NEUTRAL: [],
         }
+        # Ordered per-side offensive target queues for manual planning. Each
+        # entry names a control point (by id) and a package type (None = AUTO).
+        # Consumed by generate_offensive_queue for sides whose autoplanner is
+        # Disabled. Empty (inert) by default for all sides.
+        self.offensive_queues: dict[Player, list[OffensiveQueueEntry]] = {
+            Player.BLUE: [],
+            Player.RED: [],
+            Player.NEUTRAL: [],
+        }
         self.__destroyed_units: list[dict[str, Union[float, str]]] = []
         self.savepath = ""
         self.current_unit_id = 0
@@ -198,6 +208,13 @@ class Game:
         if isinstance(old_zones, list):
             self.exclusion_zones = {
                 Player.BLUE: old_zones,
+                Player.RED: [],
+                Player.NEUTRAL: [],
+            }
+        # Backfill offensive queues for saves from before they existed.
+        if not hasattr(self, "offensive_queues"):
+            self.offensive_queues = {
+                Player.BLUE: [],
                 Player.RED: [],
                 Player.NEUTRAL: [],
             }

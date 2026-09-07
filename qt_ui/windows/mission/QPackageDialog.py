@@ -24,6 +24,7 @@ from game.radio.radios import RadioFrequency
 from game.server import EventStream
 from game.sim import GameUpdateEvents
 from game.theater.missiontarget import MissionTarget
+from game.theater.player import Player
 from qt_ui.models import GameModel, PackageModel
 from shapely.geometry import Point as ShapelyPoint
 from qt_ui.uiconstants import EVENT_ICONS
@@ -115,6 +116,17 @@ class QPackageDialog(QDialog):
         self.auto_asap.toggled.connect(self.set_asap)
         self.tot_column.addWidget(self.auto_asap)
 
+        self.on_station_at_spawn = QCheckBox("On Station at Mission Start")
+        self.on_station_at_spawn.setToolTip(
+            "All flights in this package are pre-positioned on-station at "
+            "mission start. Used for AEWC, refuelling, and recovery flights."
+        )
+        self.on_station_at_spawn.setChecked(
+            self.package_model.package.on_station_at_spawn
+        )
+        self.on_station_at_spawn.toggled.connect(self.set_on_station)
+        self.tot_column.addWidget(self.on_station_at_spawn)
+
         self.tot_help_label = QLabel(
             '<a href="https://github.com/dcs-retribution/dcs-retribution/wiki/Mission-planning"><span style="color:#FFFFFF;">Help</span></a>'
         )
@@ -194,7 +206,24 @@ class QPackageDialog(QDialog):
 
     def set_asap(self, checked: bool) -> None:
         self.package_model.set_asap(checked)
-        self.tot_spinner.setEnabled(not self.package_model.package.auto_asap)
+        self.tot_spinner.setEnabled(
+            not self.package_model.package.auto_asap
+            and not self.package_model.package.on_station_at_spawn
+        )
+        self.update_tot()
+
+    def set_on_station(self, checked: bool) -> None:
+        from game.ato.starttype import StartType
+
+        default_start = self.game_model.game.settings.default_start_type
+        self.package_model.package.set_on_station_at_spawn(checked, default_start)
+        if checked:
+            self.package_model.set_asap(True)
+            self.auto_asap.setChecked(True)
+        self.tot_spinner.setEnabled(
+            not self.package_model.package.auto_asap
+            and not self.package_model.package.on_station_at_spawn
+        )
         self.update_tot()
 
     def update_tot(self) -> None:
@@ -375,7 +404,8 @@ class QNewPackageDialog(QPackageDialog):
         position = getattr(target, "position", None)
         if position is None:
             return False
-        zones = getattr(self.game_model.game, "exclusion_zones", [])
+        side = Player.BLUE if self.game_model.is_ownfor else Player.RED
+        zones = self.game_model.game.exclusion_zones.get(side, [])
         if not zones:
             return False
         point = ShapelyPoint(position.x, position.y)
