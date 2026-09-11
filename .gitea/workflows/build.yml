@@ -1,11 +1,112 @@
 name: Build
 
-on:
-  push:
-    branches:
-      - dev
+on: [push, pull_request]
 
 jobs:
+  black:
+    name: Black
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+      - uses: psf/black@stable
+        with:
+          src: "."
+          options: "--check"
+
+  mypy:
+    name: Type checking
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install environment
+        shell: powershell
+        run: |
+          python -m venv ./venv
+
+      - name: Install dependencies
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          python -m pip install -r requirements.txt
+
+      - name: mypy game
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          mypy game
+
+      - name: mypy tests
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          mypy tests
+
+  python-tests:
+    name: Python tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install environment
+        shell: powershell
+        run: |
+          python -m venv ./venv
+
+      - name: Install dependencies
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          python -m pip install -r requirements.txt
+
+      - name: run tests
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          pytest --cov --cov-report=xml tests
+
+  ts-tests:
+    name: Typescript tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: npm ci
+        shell: powershell
+        run: |
+          cd client
+          npm ci
+
+      - name: run tests
+        shell: powershell
+        run: |
+          cd client
+          npm test -- --coverage
+
   build:
     runs-on: windows-latest
     steps:
@@ -13,22 +114,63 @@ jobs:
         with:
           submodules: true
 
-      - name: Set up Python environment
-        uses: ./.github/actions/setup-liberation-python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
 
-      - name: Set up JS environment
-        uses: ./.github/actions/setup-liberation-js
+      - name: Install environment
+        shell: powershell
+        run: |
+          python -m venv ./venv
+
+      - name: Install dependencies
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          python -m pip install -r requirements.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: npm ci
+        shell: powershell
+        run: |
+          cd client
+          npm ci
 
       - name: Set build number
+        shell: powershell
         run: |
-          [IO.File]::WriteAllLines($pwd.path + "\resources\buildnumber", $env:GITHUB_RUN_NUMBER)
-          [IO.File]::WriteAllLines($pwd.path + "\resources\gitsha", $env:GITHUB_SHA)
+          [IO.File]::WriteAllLines($pwd.path + "\resources\buildnumber", $env:GITEA_RUN_NUMBER)
+          [IO.File]::WriteAllLines($pwd.path + "\resources\gitsha", $env:GITEA_SHA)
 
-      - name: Build app
-        uses: ./.github/actions/build-app
+      - name: Build client
+        shell: powershell
+        run: |
+          cd client
+          npm run build
+
+      - name: Build binaries
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          $env:PYTHONPATH=".;./pydcs"
+          pyinstaller pyinstaller.spec
+
+      - name: Install changelog
+        shell: powershell
+        run: |
+          Copy-Item .\changelog.md .\dist
 
       - name: Create archive
-        run:
+        shell: powershell
+        run: |
           Compress-Archive -Path .\dist\dcs-retribution\ -DestinationPath dist\dcs-retribution.zip
 
       - uses: actions/upload-artifact@v4
@@ -40,20 +182,20 @@ jobs:
         uses: stegzilla/discord-notify@v2
         with:
           webhook_url: ${{ secrets.discord_webhook_betas }}
-          title: "Build #${{ github.run_number }} available!"
-          message: "**Branch:** ${{ github.ref_name }}\n**Download link:\n** https://github.com/dcs-retribution/dcs-retribution/actions/runs/${{ github.run_id }}"
+          title: "Build #${{ gitea.run_number }} available!"
+          message: "**Branch:** ${{ gitea.ref_name }}\n**Download link:** http://192.168.1.5:3000/pi/dcs-retribution/actions/runs/${{ gitea.run_id }}"
           include_image: true
           avatar_url: https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png
-          username: GitHub Build Notifier
-        if: github.repository == 'dcs-retribution/dcs-retribution' && startsWith(github.ref_name, 'test')
+          username: Gitea Build Notifier
+        if: gitea.repository == 'pi/dcs-retribution' && startsWith(gitea.ref_name, 'test')
 
       - name: Send status to Discord
         uses: stegzilla/discord-notify@v2
         with:
           webhook_url: ${{ secrets.discord_webhook_alphas }}
-          title: "Build #${{ github.run_number }} available!"
-          message: "**Branch:** ${{ github.ref_name }}\n**Download link:\n** https://github.com/dcs-retribution/dcs-retribution/actions/runs/${{ github.run_id }}"
+          title: "Build #${{ gitea.run_number }} available!"
+          message: "**Branch:** ${{ gitea.ref_name }}\n**Download link:** http://192.168.1.5:3000/pi/dcs-retribution/actions/runs/${{ gitea.run_id }}"
           include_image: true
           avatar_url: https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png
-          username: GitHub Build Notifier
-        if: github.repository == 'dcs-retribution/dcs-retribution' && github.ref_name == 'dev'
+          username: Gitea Build Notifier
+        if: gitea.repository == 'pi/dcs-retribution' && gitea.ref_name == 'dev'
