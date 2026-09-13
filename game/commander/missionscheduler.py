@@ -63,7 +63,9 @@ class MissionScheduler:
         # interval spacing between subsequent packages.
         if raw_times:
             first_offset = raw_times[0].total_seconds()
-            adjusted = [timedelta(seconds=t.total_seconds() - first_offset) for t in raw_times]
+            adjusted = [
+                timedelta(seconds=t.total_seconds() - first_offset) for t in raw_times
+            ]
             # Clip negatives to 0 (can happen with jitter)
             adjusted = [timedelta(seconds=max(0, t.total_seconds())) for t in adjusted]
         else:
@@ -144,7 +146,16 @@ class MissionScheduler:
             for p in self.coalition.ato.packages
             if p.primary_task is FlightType.RECOVERY
         ]:
-            if carrier_etas[package.target]:
+            if package.on_station_at_spawn:
+                # On-station recovery must actually be on station at spawn:
+                # ASAP the TOT like the main loop above does for other
+                # on-station packages (RECOVERY skips that loop). Otherwise
+                # the TOT stays at the plan-time value and the tanker shows
+                # up half an hour late despite the checked boxes.
+                # See issue #5.
+                package.set_tot_asap(now)
+                package.set_on_station_at_spawn(True)
+            elif carrier_etas[package.target]:
                 package.time_over_target = carrier_etas[package.target].pop(0)
 
     @staticmethod

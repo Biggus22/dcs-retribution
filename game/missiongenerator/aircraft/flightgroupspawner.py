@@ -30,6 +30,10 @@ from dcs.unitgroup import (
 )
 
 from game.ato import Flight
+from game.ato.flightplans.shiprecoverytanker import (
+    RecoveryTankerFlightPlan,
+    recovery_task_altitude,
+)
 from game.ato.flightstate import InFlight
 from game.ato.starttype import StartType
 from game.ato.traveltime import GroundSpeed
@@ -345,6 +349,15 @@ class FlightGroupSpawner:
             alt = self.mission_data.cp_stack[cp]
             self.mission_data.cp_stack[cp] += STACK_SEPARATION
 
+        if isinstance(self.flight.flight_plan, RecoveryTankerFlightPlan):
+            # Air-spawned recovery tankers start at the altitude DCS will
+            # fly them at. The lerp/cp_stack snapshot can be near the water,
+            # and the immediate climb to station stalls the jet. See #5.
+            alt = recovery_task_altitude(
+                self.flight.coalition.game.conditions.weather.clouds
+            )
+            alt_type = "BARO"
+
         group = self.mission.flight_group(
             country=self.country,
             name=name,
@@ -406,6 +419,16 @@ class FlightGroupSpawner:
                 self.mission_data.cp_stack[origin.id] = min_alt
             alt = self.mission_data.cp_stack[origin.id]
             self.mission_data.cp_stack[origin.id] += STACK_SEPARATION
+
+        if isinstance(self.flight.flight_plan, RecoveryTankerFlightPlan):
+            # Same stall hazard as generate_mid_mission: late-activated
+            # recovery tankers must wake up at station altitude. See #5.
+            # Recovery tankers never spawn off-map, so this safely replaces
+            # the branch selection above.
+            alt = recovery_task_altitude(
+                self.flight.coalition.game.conditions.weather.clouds
+            )
+            alt_type = "BARO"
 
         speed = GroundSpeed.for_flight(self.flight, alt)
         pos = at + Vector2(random.randint(100, 1000), random.randint(100, 1000))

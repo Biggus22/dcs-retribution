@@ -281,7 +281,13 @@ class WaypointGenerator:
         activation_trigger = TriggerOnce(
             Event.NoEvent, f"FlightLateActivationTrigger{self.group.id}"
         )
-        activation_trigger.add_condition(TimeAfter(seconds=int(delay.total_seconds())))
+        # DCS never fires a TimeAfter(0) trigger, so a flight due at exactly
+        # mission start (e.g. an on-station/ASAP package) would never spawn.
+        # One second is imperceptible and matches the carrier-deck spawn hack
+        # in set_takeoff_time. See issue #5.
+        activation_trigger.add_condition(
+            TimeAfter(seconds=max(1, int(delay.total_seconds())))
+        )
 
         self.prevent_spawn_at_hostile_airbase(activation_trigger)
         activation_trigger.add_action(ActivateGroup(self.group.id))
