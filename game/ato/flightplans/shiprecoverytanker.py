@@ -1,13 +1,34 @@
 from __future__ import annotations
 
-from typing import Type
+from typing import Optional, Type
 
 from game.ato.flightplans.ibuilder import IBuilder
 from game.ato.flightplans.waypointbuilder import WaypointBuilder
+from game.utils import Distance, feet, knots, meters
+from game.weather.clouds import Clouds
 from .patrolling import PatrollingLayout
 from .refuelingflightplan import RefuelingFlightPlan
 from .. import FlightWaypoint
-from ...utils import knots
+
+#: Base on-station altitude for recovery tankers. DCS flies the RecoveryTanker
+#: task at the altitude passed to it, so this (not the unit's patrol
+#: altitude) is the altitude that matters, including for spawn placement.
+BASE_RECOVERY_ALTITUDE = feet(6000)
+
+
+def recovery_task_altitude(clouds: Optional[Clouds]) -> Distance:
+    """Altitude DCS flies the recovery tanker at, cloud-adjusted.
+
+    Shared by the task configuration and the air-spawn placement so the jet
+    never spawns far below the altitude it is about to be commanded to fly.
+    """
+    altitude = BASE_RECOVERY_ALTITUDE.meters
+    if clouds is not None:
+        if abs(clouds.base - altitude) < feet(1000).meters:
+            altitude = clouds.base - feet(1000).meters
+        if altitude < feet(2000).meters:
+            altitude = clouds.base + feet(6000).meters
+    return meters(altitude)
 
 
 class RecoveryTankerFlightPlan(RefuelingFlightPlan):
