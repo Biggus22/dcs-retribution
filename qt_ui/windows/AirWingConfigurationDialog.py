@@ -348,6 +348,14 @@ class SquadronConfigurationBox(QGroupBox):
             "Auto-generate a carrier recovery package from this squadron at turn start."
         )
         standing_layout.addWidget(self.always_recovery)
+        self.always_carrier_tanker = QCheckBox("Always provide Carrier Tanker")
+        self.always_carrier_tanker.setChecked(squadron.always_provide_carrier_tanker)
+        self.always_carrier_tanker.setToolTip(
+            "Auto-generate a drogue tanker racetrack near each friendly carrier "
+            "at turn start. Uses KC135MPRS, KC130J, KC130 first, then other "
+            "drogue/buddy tankers. Boom-only tankers are never used."
+        )
+        standing_layout.addWidget(self.always_carrier_tanker)
         standing_group.setLayout(standing_layout)
         right_column.addWidget(standing_group)
 
@@ -369,6 +377,9 @@ class SquadronConfigurationBox(QGroupBox):
             self.always_aewc.setChecked(self.squadron.always_provide_aewc)
             self.always_tanker.setChecked(self.squadron.always_provide_tanker)
             self.always_recovery.setChecked(self.squadron.always_provide_recovery)
+            self.always_carrier_tanker.setChecked(
+                self.squadron.always_provide_carrier_tanker
+            )
             self.player_list.setText(
                 "<br />".join(p.name for p in self.claim_players_from_squadron())
             )
@@ -494,6 +505,9 @@ class SquadronConfigurationBox(QGroupBox):
         self.squadron.always_provide_aewc = self.always_aewc.isChecked()
         self.squadron.always_provide_tanker = self.always_tanker.isChecked()
         self.squadron.always_provide_recovery = self.always_recovery.isChecked()
+        self.squadron.always_provide_carrier_tanker = (
+            self.always_carrier_tanker.isChecked()
+        )
         return self.squadron
 
 
