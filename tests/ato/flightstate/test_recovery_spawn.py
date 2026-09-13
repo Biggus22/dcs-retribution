@@ -1,0 +1,99 @@
+"""Repro baseline for issue #5: recovery tankers spawn past their station.
+
+Desired behavior (currently failing):
+* A flight navigating toward a RECOVERY_TANKER waypoint must enter the
+  RaceTrack state on arrival, so fast-forward holds it on station instead of
+  blowing through the (zero-length) station leg and RTBing with no mission.
+* Late activation must never use a 0-second TimeAfter trigger: DCS never
+  spawns groups gated on TimeAfter(0). Minimum is 1 second.
+
+The zero-length-leg test documents the blow-through mechanism; it passes
+before and after the fix.
+"""
+
+from datetime import timedelta
+from unittest.mock import MagicMock
+
+from dcs import Point
+from dcs.terrain import Caucasus
+
+from game.ato.flightstate.navigating import Navigating
+from game.ato.flightstate.racetrack import RaceTrack
+from game.ato.flightwaypoint import FlightWaypoint
+from game.ato.flightwaypointtype import FlightWaypointType
+from game.missiongenerator.aircraft.waypoints.waypointgenerator import (
+    WaypointGenerator,
+)
+
+TERRAIN = Caucasus()
+
+
+def _waypoint(
+    name: str, waypoint_type: FlightWaypointType, x: float, y: float
+) -> FlightWaypoint:
+    return FlightWaypoint(name, waypoint_type, Point(x, y, TERRAIN))
+
+
+def _navigating_to(station_type: FlightWaypointType, leg_time: timedelta) -> Navigating:
+    plan = MagicMock()
+    plan.travel_time_between_waypoints.return_value = leg_time
+    plan.engagement_distance.meters = 0
+    plan.waypoints = [
+        _waypoint("TAKEOFF", FlightWaypointType.TAKEOFF, 0, 0),
+        _waypoint("STATION", station_type, 10000, 0),
+        _waypoint("NEXT", FlightWaypointType.NAV, 20000, 0),
+    ]
+    flight = MagicMock()
+    flight.flight_plan = plan
+    return Navigating(flight, MagicMock(), waypoint_index=0)
+
+
+def test_patrol_track_enters_racetrack_state() -> None:
+    """Control: CAP-style racetracks already enter the RaceTrack state."""
+    state = _navigating_to(FlightWaypointType.PATROL_TRACK, timedelta(minutes=5))
+    assert isinstance(state.next_waypoint_state(), RaceTrack)
+
+
+def test_recovery_station_enters_racetrack_state() -> None:
+    """Recovery stations must hold like racetracks, not navigate through."""
+    state = _navigating_to(FlightWaypointType.RECOVERY_TANKER, timedelta(minutes=5))
+    assert isinstance(state.next_waypoint_state(), RaceTrack)
+
+
+def test_zero_length_station_leg_advances_immediately() -> None:
+    """Mechanism doc: the recovery plan co-locates patrol start/end, so a
+    plain Navigating state crosses the station leg in a single tick and the
+    flight leaves the station behind before mission start."""
+    state = _navigating_to(FlightWaypointType.RECOVERY_TANKER, timedelta(seconds=0))
+    assert state.progress() == 1.0
+
+
+def _activation_generator() -> WaypointGenerator:
+    # Bypass __init__ (it needs a full flight/mission).
+    gen: WaypointGenerator = object.__new__(WaypointGenerator)
+    gen.group = MagicMock()  # type: ignore[attr-defined]
+    gen.group.id = 1
+    gen.mission = MagicMock()  # type: ignore[attr-defined]
+    gen.mission.triggerrules.triggers = []
+    gen.flight = MagicMock()  # type: ignore[attr-defined]
+    gen.flight.departure.dcs_airport = None
+    return gen
+
+
+def _activation_delay_seconds(gen: WaypointGenerator) -> int:
+    trigger = gen.mission.triggerrules.triggers[0]
+    return int(trigger.rules[0].seconds)
+
+
+def test_late_activation_has_minimum_one_second_delay() -> None:
+    """A package whose TOT lands exactly on mission start (e.g. via the ASAP
+    checkbox) yields a zero delay; DCS never spawns TimeAfter(0) groups."""
+    gen = _activation_generator()
+    gen.set_activation_time(timedelta(seconds=0))
+    assert _activation_delay_seconds(gen) >= 1
+
+
+def test_late_activation_preserves_nonzero_delay() -> None:
+    gen = _activation_generator()
+    gen.set_activation_time(timedelta(seconds=30))
+    assert _activation_delay_seconds(gen) == 30
