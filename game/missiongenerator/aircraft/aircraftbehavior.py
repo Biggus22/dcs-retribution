@@ -45,10 +45,14 @@ from game.ato.flightplans.packagerefueling import PackageRefuelingFlightPlan
 from game.ato.flightplans.shiprecoverytanker import RecoveryTankerFlightPlan
 from game.ato.flightplans.theaterrefueling import TheaterRefuelingFlightPlan
 from game.missiongenerator.missiondata import MissionData
-from game.utils import nautical_miles, knots, feet
+from game.utils import nautical_miles, knots, feet, kias, meters
 
 
 class AircraftBehavior:
+    #: Indicated airspeed flown by recovery tankers on station. DCS task speeds
+    #: are true airspeed, so this is converted at the task altitude below.
+    RECOVERY_TANKER_IAS_KNOTS = 250
+
     def __init__(self, task: FlightType, mission_data: MissionData) -> None:
         self.task = task
         self.mission_data = mission_data
@@ -373,13 +377,13 @@ class AircraftBehavior:
         self.configure_tanker_tacan(flight, group)
 
         clouds = flight.squadron.coalition.game.conditions.weather.clouds
-        speed = knots(250).meters_per_second
         altitude = feet(6000).meters
         if clouds is not None:
             if abs(clouds.base - altitude) < feet(1000).meters:
                 altitude = clouds.base - feet(1000).meters
             if altitude < feet(2000).meters:
                 altitude = clouds.base + feet(6000).meters
+        speed = kias(self.RECOVERY_TANKER_IAS_KNOTS, meters(altitude)).meters_per_second
 
         naval_group = self._get_carrier_group(flight.package)
         last_waypoint = len(naval_group.points)  # last waypoint of the CVN/LHA

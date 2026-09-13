@@ -307,6 +307,20 @@ class Speed:
         c_sound = math.sqrt(heat_capacity_ratio * gas_constant * temperature_k)
         return mps(c_sound) * value
 
+    @classmethod
+    def from_kias(cls, value: float, altitude: Distance) -> Speed:
+        """True airspeed for the given indicated airspeed at altitude.
+
+        Uses the ISA density ratio (IAS = TAS * sqrt(sigma)), which is a good
+        approximation at subsonic speeds. DCS task speeds are true airspeed,
+        so callers that think in indicated airspeed must convert.
+        """
+        return cls.from_knots(value / math.sqrt(isa_density_ratio(altitude)))
+
+    def ias(self, altitude: Distance) -> float:
+        """Indicated airspeed in knots for this true airspeed at altitude."""
+        return self.knots * math.sqrt(isa_density_ratio(altitude))
+
     def __add__(self, other: Speed) -> Speed:
         return kph(self.kph + other.kph)
 
@@ -342,6 +356,24 @@ def mps(value: float) -> Speed:
 
 def mach(value: float, altitude: Distance) -> Speed:
     return Speed.from_mach(value, altitude)
+
+
+def kias(value: float, altitude: Distance) -> Speed:
+    """True airspeed for the given indicated airspeed at altitude."""
+    return Speed.from_kias(value, altitude)
+
+
+def isa_density_ratio(altitude: Distance) -> float:
+    """ISA air density ratio (sigma) at the given altitude.
+
+    https://www.grc.nasa.gov/WWW/K-12/airplane/atmos.html
+    """
+    h = altitude.meters
+    if h <= 11000:
+        theta = 1 - 0.0065 * h / 288.15
+        return theta**4.25588
+    sigma11 = (1 - 0.0065 * 11000 / 288.15) ** 4.25588
+    return sigma11 * math.exp(-9.80665 * (h - 11000) / (287.05 * 216.65))
 
 
 SPEED_OF_SOUND_AT_SEA_LEVEL = knots(661.5)
