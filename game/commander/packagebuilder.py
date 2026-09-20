@@ -32,10 +32,13 @@ class PackageBuilder:
         is_player: bool,
         start_type: StartType,
         asap: bool,
+        player_only: bool = False,
     ) -> None:
         self.closest_airfields = closest_airfields
         self.is_player = is_player
+        self.player_only = player_only
         self.package = Package(location, flight_db, auto_asap=asap)
+        self.package.player_only = player_only
         self.air_wing = air_wing
         self.laser_code_registry = laser_code_registry
         self.start_type = start_type
@@ -66,16 +69,29 @@ class PackageBuilder:
             # squadron there is capable, otherwise other-category squadrons are
             # still eligible (handled inside best_squadron_for).
             prefer_naval = pf.departure.is_fleet
-        squadron = self.air_wing.best_squadron_for(
-            target,
-            plan.task,
-            plan.num_aircraft,
-            heli,
-            this_turn=True,
-            preferred_type=plan.preferred_type,
-            ignore_range=ignore_range,
-            prefer_naval=prefer_naval,
-        )
+        if self.player_only:
+            squadrons = self.air_wing.best_squadrons_for_player(
+                target,
+                plan.task,
+                plan.num_aircraft,
+                heli,
+                this_turn=True,
+                preferred_type=plan.preferred_type,
+                ignore_range=ignore_range,
+                prefer_naval=prefer_naval,
+            )
+            squadron = squadrons[0] if squadrons else None
+        else:
+            squadron = self.air_wing.best_squadron_for(
+                target,
+                plan.task,
+                plan.num_aircraft,
+                heli,
+                this_turn=True,
+                preferred_type=plan.preferred_type,
+                ignore_range=ignore_range,
+                prefer_naval=prefer_naval,
+            )
         if squadron is None:
             return False
         start_type = squadron.location.required_aircraft_start_type

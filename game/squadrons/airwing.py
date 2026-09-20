@@ -121,6 +121,65 @@ class AirWing:
             return same_origin
         return ranked
 
+    def best_squadrons_for_player(
+        self,
+        location: MissionTarget,
+        task: FlightType,
+        size: int,
+        heli: bool,
+        this_turn: bool,
+        preferred_type: Optional[AircraftType] = None,
+        ignore_range: bool = False,
+        prefer_naval: Optional[bool] = None,
+    ) -> list[Squadron]:
+        """Like best_squadrons_for, but only considers player-reserved squadrons."""
+        airfield_cache = ObjectiveDistanceCache.get_closest_airfields(location)
+        best_aircraft = AircraftType.priority_list_for_task(task)
+        ordered: list[Squadron] = []
+        for control_point in airfield_cache.operational_airfields:
+            if control_point.captured != self.player:
+                continue
+            capable_at_base = []
+            squadrons = [
+                s
+                for s in control_point.squadrons
+                if s.player_reserved
+                and (
+                    not preferred_type
+                    or s.aircraft.variant_id == preferred_type.variant_id
+                )
+            ]
+            for squadron in squadrons:
+                if squadron.can_player_assign_mission(
+                    location, task, size, heli, this_turn, ignore_range
+                ):
+                    capable_at_base.append(squadron)
+                    if squadron.aircraft not in best_aircraft:
+                        best_aircraft.append(squadron.aircraft)
+
+            ordered.extend(
+                sorted(
+                    capable_at_base,
+                    key=lambda s: best_aircraft.index(s.aircraft),
+                )
+            )
+
+        ranked = sorted(
+            ordered,
+            key=lambda s: (
+                int(s.primary_task != task)
+                + Distance.from_meters(s.location.distance_to(location)).nautical_miles
+                / self.settings.primary_task_distance_factor
+                + best_aircraft.index(s.aircraft) / len(best_aircraft),
+            ),
+        )
+        if prefer_naval is None:
+            return ranked
+        same_origin = [s for s in ranked if s.location.is_fleet == prefer_naval]
+        if same_origin:
+            return same_origin
+        return ranked
+
     def best_squadron_for(
         self,
         location: MissionTarget,
