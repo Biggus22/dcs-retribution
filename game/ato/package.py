@@ -49,6 +49,10 @@ class Package(RadioFrequencyContainer):
         #: set the TOT as early as possible and will not stagger these packages.
         self.on_station_at_spawn: bool = False
 
+        #: When True, this package is reserved exclusively for player pilots.
+        #: No AI aircraft will be assigned to flights in this package.
+        self.player_only: bool = False
+
         # Desired TOT as an offset from mission start. Obviously datetime.min is bogus,
         # but it's going to be replaced by whatever is scheduling the package very soon.
         # TODO: Constructor should maybe take the current time and use that to preserve
@@ -59,6 +63,8 @@ class Package(RadioFrequencyContainer):
     def __setstate__(self, state: dict[str, Any]) -> None:
         if "on_station_at_spawn" not in state:
             state["on_station_at_spawn"] = False
+        if "player_only" not in state:
+            state["player_only"] = False
         self.__dict__.update(state)
 
     def set_on_station_at_spawn(

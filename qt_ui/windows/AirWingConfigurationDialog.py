@@ -356,6 +356,14 @@ class SquadronConfigurationBox(QGroupBox):
             "drogue/buddy tankers. Boom-only tankers are never used."
         )
         standing_layout.addWidget(self.always_carrier_tanker)
+        self.player_reserved_checkbox = QCheckBox("Player Reserved")
+        self.player_reserved_checkbox.setChecked(squadron.player_reserved)
+        self.player_reserved_checkbox.setToolTip(
+            "Reserve this squadron exclusively for player missions.\n"
+            "The autoplanner will create player-only packages from this "
+            "squadron and will not assign AI aircraft to it."
+        )
+        standing_layout.addWidget(self.player_reserved_checkbox)
         standing_group.setLayout(standing_layout)
         right_column.addWidget(standing_group)
 
@@ -379,6 +387,9 @@ class SquadronConfigurationBox(QGroupBox):
             self.always_recovery.setChecked(self.squadron.always_provide_recovery)
             self.always_carrier_tanker.setChecked(
                 self.squadron.always_provide_carrier_tanker
+            )
+            self.player_reserved_checkbox.setChecked(
+                self.squadron.player_reserved
             )
             self.player_list.setText(
                 "<br />".join(p.name for p in self.claim_players_from_squadron())
@@ -508,6 +519,7 @@ class SquadronConfigurationBox(QGroupBox):
         self.squadron.always_provide_carrier_tanker = (
             self.always_carrier_tanker.isChecked()
         )
+        self.squadron.player_reserved = self.player_reserved_checkbox.isChecked()
         return self.squadron
 
 
