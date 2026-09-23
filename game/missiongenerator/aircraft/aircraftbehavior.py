@@ -42,13 +42,21 @@ from game.ato import Flight, FlightType, Package
 from game.ato.flightplans.aewc import AewcFlightPlan
 from game.ato.flightplans.formationattack import FormationAttackLayout
 from game.ato.flightplans.packagerefueling import PackageRefuelingFlightPlan
-from game.ato.flightplans.shiprecoverytanker import RecoveryTankerFlightPlan
+from game.ato.flightplans.carrierrefueling import CarrierRefuelingFlightPlan
+from game.ato.flightplans.shiprecoverytanker import (
+    RecoveryTankerFlightPlan,
+    recovery_task_altitude,
+)
 from game.ato.flightplans.theaterrefueling import TheaterRefuelingFlightPlan
 from game.missiongenerator.missiondata import MissionData
-from game.utils import nautical_miles, knots, feet
+from game.utils import nautical_miles, knots, kias, meters
 
 
 class AircraftBehavior:
+    #: Indicated airspeed flown by recovery tankers on station. DCS task speeds
+    #: are true airspeed, so this is converted at the task altitude below.
+    RECOVERY_TANKER_IAS_KNOTS = 250
+
     def __init__(self, task: FlightType, mission_data: MissionData) -> None:
         self.task = task
         self.mission_data = mission_data
@@ -341,6 +349,7 @@ class AircraftBehavior:
         if not (
             isinstance(flight.flight_plan, TheaterRefuelingFlightPlan)
             or isinstance(flight.flight_plan, PackageRefuelingFlightPlan)
+            or isinstance(flight.flight_plan, CarrierRefuelingFlightPlan)
             or isinstance(flight.flight_plan, RecoveryTankerFlightPlan)
         ):
             logging.error(
@@ -373,13 +382,8 @@ class AircraftBehavior:
         self.configure_tanker_tacan(flight, group)
 
         clouds = flight.squadron.coalition.game.conditions.weather.clouds
-        speed = knots(250).meters_per_second
-        altitude = feet(6000).meters
-        if clouds is not None:
-            if abs(clouds.base - altitude) < feet(1000).meters:
-                altitude = clouds.base - feet(1000).meters
-            if altitude < feet(2000).meters:
-                altitude = clouds.base + feet(6000).meters
+        altitude = recovery_task_altitude(clouds).meters
+        speed = kias(self.RECOVERY_TANKER_IAS_KNOTS, meters(altitude)).meters_per_second
 
         naval_group = self._get_carrier_group(flight.package)
         last_waypoint = len(naval_group.points)  # last waypoint of the CVN/LHA

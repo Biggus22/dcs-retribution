@@ -10,5 +10,4 @@ from game.htn import CompoundTask, Method
 @dataclass(frozen=True)
 class TheaterSupport(CompoundTask[TheaterState]):
     def each_valid_method(self, state: TheaterState) -> Iterator[Method[TheaterState]]:
-        yield [PlanAewcSupport()]
-        yield [PlanRefuelingSupport()]
+        yield [PlanAewcSupport(), PlanRefuelingSupport()]

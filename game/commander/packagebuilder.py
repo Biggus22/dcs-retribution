@@ -51,6 +51,7 @@ class PackageBuilder:
         target = self.package.target
         heli = False
         pf = self.package.primary_flight
+        prefer_naval: Optional[bool] = None
         if pf:
             target = (
                 pf.departure
@@ -59,6 +60,12 @@ class PackageBuilder:
                 else target
             )
             heli = pf.is_helo
+            # Keep carrier-based and land-based packages together: carriers are
+            # often distant from land bases, so mixing origins wastes resources.
+            # Hard preference with fallback — same category wins when any
+            # squadron there is capable, otherwise other-category squadrons are
+            # still eligible (handled inside best_squadron_for).
+            prefer_naval = pf.departure.is_fleet
         squadron = self.air_wing.best_squadron_for(
             target,
             plan.task,
@@ -67,6 +74,7 @@ class PackageBuilder:
             this_turn=True,
             preferred_type=plan.preferred_type,
             ignore_range=ignore_range,
+            prefer_naval=prefer_naval,
         )
         if squadron is None:
             return False

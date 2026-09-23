@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import logging
-import random
 from collections import defaultdict
 from datetime import datetime, timedelta
-from typing import Iterator, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from game.ato.flighttype import FlightType
 from game.ato.traveltime import TotEstimator
+from game.commander.missionplans import offensive_pacing_times
 from game.theater import MissionTarget, NavalControlPoint
 
 if TYPE_CHECKING:
@@ -22,14 +22,13 @@ class MissionScheduler:
 
     def schedule_missions(self, now: datetime) -> None:
         """Identifies and plans mission for the turn."""
-
-        def start_time_generator(
-            count: int, earliest: int, latest: int, margin: int
-        ) -> Iterator[timedelta]:
-            interval = (latest - earliest) // count
-            for time in range(earliest, latest, interval):
-                error = random.randint(-margin, margin)
-                yield timedelta(seconds=max(0, time + error))
+        settings = self.coalition.game.settings
+        if self.coalition.player.is_blue:
+            interval = settings.ownfor_offensive_interval_min
+            jitter = settings.ownfor_offensive_jitter_min
+        else:
+            interval = settings.opfor_offensive_interval_min
+            jitter = settings.opfor_offensive_jitter_min
 
         dca_types = {
             FlightType.BARCAP,
@@ -37,8 +36,14 @@ class MissionScheduler:
         }
 
         previous_cap_end_time: dict[MissionTarget, datetime] = defaultdict(now.replace)
-        non_dca_packages = [
-            p for p in self.coalition.ato.packages if p.primary_task not in dca_types
+        stagger_packages = [
+            p
+            for p in self.coalition.ato.packages
+            if p.primary_task not in dca_types
+            and p.primary_task is not FlightType.AEWC
+            and p.primary_task is not FlightType.RECOVERY
+            and not p.auto_asap
+            and not p.on_station_at_spawn
         ]
 
         previous_aewc_end_time: dict[MissionTarget, datetime] = defaultdict(now.replace)
@@ -48,12 +53,30 @@ class MissionScheduler:
         max_carrier_simultaneous_barcaps = 2  # TODO: make configurable
         carrier_barcaps: dict[MissionTarget, int] = defaultdict(int)
 
-        start_time = start_time_generator(
-            count=len(non_dca_packages),
-            earliest=5 * 60,
-            latest=int(self.desired_mission_length.total_seconds()),
-            margin=5 * 60,
-        )
+        max_offset = self.desired_mission_length.total_seconds()
+        # Generate pacing offsets: first package at mission start (offset 0),
+        # subsequent packages spaced by interval + jitter.
+        # Stop once the offset would exceed the desired mission duration
+        # window, since later packages cannot take off within the allowed time.
+        raw_times = offensive_pacing_times(len(stagger_packages), interval, jitter)
+        # Shift so first package has offset 0 (mission start), preserving
+        # interval spacing between subsequent packages.
+        if raw_times:
+            first_offset = raw_times[0].total_seconds()
+            adjusted = [
+                timedelta(seconds=t.total_seconds() - first_offset) for t in raw_times
+            ]
+            # Clip negatives to 0 (can happen with jitter)
+            adjusted = [timedelta(seconds=max(0, t.total_seconds())) for t in adjusted]
+        else:
+            adjusted = []
+        # Apply window gating: trim trailing offsets that exceed the window,
+        # then pad front with zeros so remaining packages start at offset 0.
+        while adjusted and adjusted[-1].total_seconds() > max_offset:
+            adjusted.pop()
+        while len(adjusted) < len(stagger_packages):
+            adjusted.insert(0, timedelta(0))
+        start_times = iter(adjusted)
         for package in self.coalition.ato.packages:
             if package.primary_task is FlightType.RECOVERY:
                 continue
@@ -80,8 +103,13 @@ class MissionScheduler:
                     carrier_barcaps[package.target] += 1
                 elif not is_naval_cp:
                     previous_cap_end_time[package.target] = departure_time
-            elif package.auto_asap:
+            elif package.auto_asap or package.on_station_at_spawn:
                 package.set_tot_asap(now)
+                if package.on_station_at_spawn:
+                    # Backstop: ensure flights spawn airborne even if the
+                    # package was built without the dialog (standing
+                    # generator, clones, old saves).
+                    package.set_on_station_at_spawn(True)
             elif package.primary_task is FlightType.AEWC:
                 last = previous_aewc_end_time[package.target]
                 package.time_over_target = tot if tot > last else last
@@ -96,7 +124,7 @@ class MissionScheduler:
                 # airfields to hit grounded aircraft, since they're more likely
                 # to be present. Runway and air started aircraft will be
                 # delayed until their takeoff time by AirConflictGenerator.
-                package.time_over_target = next(start_time) + tot
+                package.time_over_target = next(start_times) + tot
             for f in package.flights:
                 if f.departure.is_fleet and not f.is_helo:
                     carrier_etas[f.departure].append(
@@ -118,7 +146,16 @@ class MissionScheduler:
             for p in self.coalition.ato.packages
             if p.primary_task is FlightType.RECOVERY
         ]:
-            if carrier_etas[package.target]:
+            if package.on_station_at_spawn:
+                # On-station recovery must actually be on station at spawn:
+                # ASAP the TOT like the main loop above does for other
+                # on-station packages (RECOVERY skips that loop). Otherwise
+                # the TOT stays at the plan-time value and the tanker shows
+                # up half an hour late despite the checked boxes.
+                # See issue #5.
+                package.set_tot_asap(now)
+                package.set_on_station_at_spawn(True)
+            elif carrier_etas[package.target]:
                 package.time_over_target = carrier_etas[package.target].pop(0)
 
     @staticmethod

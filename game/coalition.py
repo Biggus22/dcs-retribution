@@ -7,6 +7,7 @@ from game.armedforces.armedforces import ArmedForces
 from game.ato.airtaaskingorder import AirTaskingOrder
 from game.campaignloader.defaultsquadronassigner import DefaultSquadronAssigner
 from game.commander import TheaterCommander
+from game.commander.missionplans import generate_standing_flights
 from game.commander.missionscheduler import MissionScheduler
 from game.income import Income
 from game.navmesh import NavMesh
@@ -190,6 +191,8 @@ class Coalition:
             self.transfers.plan_transports(self.game.conditions.start_time)
 
         if not is_turn_0:
+            with logged_duration("Standing flight generation"):
+                generate_standing_flights(self, self.game.conditions.start_time)
             self.plan_missions(self.game.conditions.start_time)
         self.plan_procurement()
 

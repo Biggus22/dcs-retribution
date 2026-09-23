@@ -44,11 +44,17 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
         self.flights = []
 
     def preconditions_met(self, state: TheaterState) -> bool:
-        if (
-            state.context.coalition.player.is_blue
-            and state.context.settings.auto_ato_behavior is AutoAtoBehavior.Disabled
-        ):
-            return False
+        from game.commander.tasks.primitive.aewc import PlanAewc
+        from game.commander.tasks.primitive.recovery import PlanRecovery
+        from game.commander.tasks.primitive.refueling import PlanRefueling
+
+        is_support = isinstance(self, (PlanAewc, PlanRefueling, PlanRecovery))
+        if not is_support:
+            behavior = state.context.settings.auto_ato_behavior_for(
+                state.context.coalition.player.is_blue
+            )
+            if behavior is AutoAtoBehavior.Disabled:
+                return False
         return self.fulfill_mission(state)
 
     def apply_effects(self, state: TheaterState) -> None:
@@ -117,6 +123,9 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
                 and FlightType.AEWC in [f.task for f in self.flights]
             ):
                 asap = True
+            # Player-reserved squadrons are excluded from AI planning via
+            # can_auto_assign_mission, so they remain available for manual
+            # player flight planning. No split planning is performed here.
             self.package = fulfiller.plan_mission(
                 ProposedMission(self.target, self.flights, asap=asap),
                 self.purchase_multiplier,

@@ -1,0 +1,221 @@
+name: Release Pipeline
+
+on:
+  push:
+    tags: ["*"]
+
+jobs:
+  black:
+    name: Black
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+      - uses: psf/black@stable
+        with:
+          src: "."
+          options: "--check"
+
+  mypy:
+    name: Type checking
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install environment
+        shell: powershell
+        run: |
+          python -m venv ./venv
+
+      - name: Install dependencies
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          python -m pip install -r requirements.txt
+
+      - name: mypy game
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          mypy game
+
+      - name: mypy tests
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          mypy tests
+
+  python-tests:
+    name: Python tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install environment
+        shell: powershell
+        run: |
+          python -m venv ./venv
+
+      - name: Install dependencies
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          python -m pip install -r requirements.txt
+
+      - name: run tests
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          pytest --cov --cov-report=xml tests
+
+  ts-tests:
+    name: Typescript tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: npm ci
+        shell: powershell
+        run: |
+          cd client
+          npm ci
+
+      - name: run tests
+        shell: powershell
+        run: |
+          cd client
+          npm test -- --coverage
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install environment
+        shell: powershell
+        run: |
+          python -m venv ./venv
+
+      - name: Install dependencies
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          python -m pip install -r requirements.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: npm ci
+        shell: powershell
+        run: |
+          cd client
+          npm ci
+
+      - name: Finalize build
+        shell: powershell
+        run: |
+          New-Item -ItemType file resources\final
+
+      - name: Build client
+        shell: powershell
+        run: |
+          cd client
+          npm run build
+
+      - name: Build binaries
+        shell: powershell
+        run: |
+          ./venv/scripts/activate
+          $env:PYTHONPATH=".;./pydcs"
+          pyinstaller pyinstaller.spec
+
+      - name: Install changelog
+        shell: powershell
+        run: |
+          Copy-Item .\changelog.md .\dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dcs-retribution
+          path: dist/
+
+  release:
+    needs: [build]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dcs-retribution
+
+      - name: "Create Gitea release"
+        env:
+          TAG_NAME: ${{ gitea.ref }}
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        shell: powershell
+        run: |
+          $version = ($env:TAG_NAME -split "/") | Select-Object -Last 1
+          Write-Host "Version: $version"
+
+          # Extract release notes from changelog
+          $changelog = Get-Content .\changelog.md
+          $last_change = ($changelog | Select-String -Pattern "^#\s" | Select-Object -Skip 1 -First 1).LineNumber - 2
+          $notes = ($changelog | Select-Object -First $last_change) -join "`n"
+
+          # Compress the built app
+          Compress-Archive -Path .\dcs-retribution -DestinationPath "dcs-retribution.$version.zip" -Compression Optimal
+
+          # Create release via Gitea API
+          $apiBase = "http://192.168.1.5:3000/api/v1/repos/pi/dcs-retribution"
+          $headers = @{ "Authorization" = "token $env:GITEA_TOKEN"; "Content-Type" = "application/json" }
+
+          $body = @{
+            tag_name   = $env:TAG_NAME
+            name       = $env:TAG_NAME
+            body       = $notes
+            draft      = $false
+            prerelease = $false
+          } | ConvertTo-Json
+
+          $response = Invoke-RestMethod -Method POST -Uri "$apiBase/releases" -Headers $headers -Body $body
+          $releaseId = $response.id
+          Write-Host "Created release ID: $releaseId"
+
+          # Upload asset
+          $assetName = "dcs-retribution.$version.zip"
+          $null = Invoke-RestMethod -Method POST -Uri "$apiBase/releases/$releaseId/attachments" -Headers $headers -Form @{ file = Get-Item ".\$assetName" }
+          Write-Host "Uploaded asset: $assetName"

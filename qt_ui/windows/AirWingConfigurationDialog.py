@@ -256,6 +256,19 @@ class SquadronConfigurationBox(QGroupBox):
         self.max_size_selector.valueChanged.connect(self.update_max_size)
         size_column.addWidget(self.max_size_selector)
 
+        reserve_column = QVBoxLayout()
+        task_and_size_row.addLayout(reserve_column)
+        reserve_column.addWidget(QLabel("Player reserve:"))
+        self.player_reserve_spinner = QSpinBox()
+        self.player_reserve_spinner.setMinimum(0)
+        self.player_reserve_spinner.setMaximum(self.squadron.max_size)
+        self.player_reserve_spinner.setValue(self.squadron.player_reserve)
+        self.player_reserve_spinner.setToolTip(
+            "Number of aircraft reserved for manual player missions.\n"
+            "The autoplanner will not use these aircraft."
+        )
+        reserve_column.addWidget(self.player_reserve_spinner)
+
         task_column = QVBoxLayout()
         task_and_size_row.addLayout(task_column)
         task_column.addWidget(QLabel("Primary task:"))
@@ -314,6 +327,46 @@ class SquadronConfigurationBox(QGroupBox):
         right_column = QVBoxLayout()
         self.mission_types = MissionTypeControls(squadron)
         right_column.addLayout(self.mission_types)
+
+        standing_group = QGroupBox("Standing Tasking")
+        standing_layout = QVBoxLayout()
+        self.always_aewc = QCheckBox("Always provide AEWC")
+        self.always_aewc.setChecked(squadron.always_provide_aewc)
+        self.always_aewc.setToolTip(
+            "Auto-generate an AEWC package from this squadron at turn start."
+        )
+        standing_layout.addWidget(self.always_aewc)
+        self.always_tanker = QCheckBox("Always provide Tanker")
+        self.always_tanker.setChecked(squadron.always_provide_tanker)
+        self.always_tanker.setToolTip(
+            "Auto-generate a refuelling package from this squadron at turn start."
+        )
+        standing_layout.addWidget(self.always_tanker)
+        self.always_recovery = QCheckBox("Always provide Recovery")
+        self.always_recovery.setChecked(squadron.always_provide_recovery)
+        self.always_recovery.setToolTip(
+            "Auto-generate a carrier recovery package from this squadron at turn start."
+        )
+        standing_layout.addWidget(self.always_recovery)
+        self.always_carrier_tanker = QCheckBox("Always provide Carrier Tanker")
+        self.always_carrier_tanker.setChecked(squadron.always_provide_carrier_tanker)
+        self.always_carrier_tanker.setToolTip(
+            "Auto-generate a drogue tanker racetrack near each friendly carrier "
+            "at turn start. Uses KC135MPRS, KC130J, KC130 first, then other "
+            "drogue/buddy tankers. Boom-only tankers are never used."
+        )
+        standing_layout.addWidget(self.always_carrier_tanker)
+        self.player_reserved_checkbox = QCheckBox("Player Reserved")
+        self.player_reserved_checkbox.setChecked(squadron.player_reserved)
+        self.player_reserved_checkbox.setToolTip(
+            "Reserve this squadron exclusively for player missions.\n"
+            "The autoplanner will create player-only packages from this "
+            "squadron and will not assign AI aircraft to it."
+        )
+        standing_layout.addWidget(self.player_reserved_checkbox)
+        standing_group.setLayout(standing_layout)
+        right_column.addWidget(standing_group)
+
         right_column.addStretch()
         columns.addLayout(right_column)
 
@@ -326,7 +379,18 @@ class SquadronConfigurationBox(QGroupBox):
             index = self.livery_selector.findText(self.squadron.livery)
             self.livery_selector.setCurrentIndex(index)
             self.max_size_selector.setValue(self.squadron.max_size)
+            self.player_reserve_spinner.setMaximum(self.squadron.max_size)
+            self.player_reserve_spinner.setValue(self.squadron.player_reserve)
             self.base_selector.setCurrentText(self.squadron.location.name)
+            self.always_aewc.setChecked(self.squadron.always_provide_aewc)
+            self.always_tanker.setChecked(self.squadron.always_provide_tanker)
+            self.always_recovery.setChecked(self.squadron.always_provide_recovery)
+            self.always_carrier_tanker.setChecked(
+                self.squadron.always_provide_carrier_tanker
+            )
+            self.player_reserved_checkbox.setChecked(
+                self.squadron.player_reserved
+            )
             self.player_list.setText(
                 "<br />".join(p.name for p in self.claim_players_from_squadron())
             )
@@ -357,6 +421,7 @@ class SquadronConfigurationBox(QGroupBox):
 
     def update_max_size(self) -> None:
         self.squadron.max_size = self.max_size_selector.value()
+        self.player_reserve_spinner.setMaximum(self.squadron.max_size)
         self.parking_tracker.signal_change()
 
     def relocate_squadron(self) -> None:
@@ -433,6 +498,7 @@ class SquadronConfigurationBox(QGroupBox):
         self.squadron.name = self.name_edit.text()
         self.squadron.nickname = self.nickname_edit.text()
         self.squadron.max_size = self.max_size_selector.value()
+        self.squadron.player_reserve = self.player_reserve_spinner.value()
         if (primary_task := self.primary_task_selector.selected_task) is not None:
             self.squadron.primary_task = primary_task
         else:
@@ -447,6 +513,13 @@ class SquadronConfigurationBox(QGroupBox):
         self.squadron.set_auto_assignable_mission_types(
             set(self.mission_types.auto_assignable_mission_types)
         )
+        self.squadron.always_provide_aewc = self.always_aewc.isChecked()
+        self.squadron.always_provide_tanker = self.always_tanker.isChecked()
+        self.squadron.always_provide_recovery = self.always_recovery.isChecked()
+        self.squadron.always_provide_carrier_tanker = (
+            self.always_carrier_tanker.isChecked()
+        )
+        self.squadron.player_reserved = self.player_reserved_checkbox.isChecked()
         return self.squadron
 
 

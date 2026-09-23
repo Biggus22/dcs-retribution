@@ -235,6 +235,8 @@ class FlightPlan(ABC, Generic[LayoutT]):
                 return
 
     def takeoff_time(self) -> datetime:
+        if self.tot == datetime.min:
+            return datetime.min
         return self.tot - self._travel_time_to_waypoint(self.tot_waypoint)
 
     def minimum_duration_from_start_to_tot(self) -> timedelta:
@@ -246,6 +248,8 @@ class FlightPlan(ABC, Generic[LayoutT]):
         )
 
     def startup_time(self) -> datetime:
+        if self.tot == datetime.min:
+            return datetime.min
         return (
             self.takeoff_time()
             - self.estimate_startup()

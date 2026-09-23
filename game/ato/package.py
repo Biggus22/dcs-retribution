@@ -4,7 +4,7 @@ import logging
 from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime
-from typing import Dict, Optional, TYPE_CHECKING
+from typing import Any, Dict, Optional, TYPE_CHECKING
 
 from game.db import Database
 from game.utils import Speed
@@ -13,6 +13,7 @@ from .flight import Flight
 from .flightplans.formation import FormationFlightPlan
 from .flighttype import FlightType
 from .packagewaypoints import PackageWaypoints
+from .starttype import StartType
 from .traveltime import TotEstimator
 from ..radio.RadioFrequencyContainer import RadioFrequencyContainer
 from ..radio.radios import RadioFrequency
@@ -43,12 +44,40 @@ class Package(RadioFrequencyContainer):
         self.auto_asap = auto_asap
         self.flights: list[Flight] = []
 
+        #: When True, all flights in this package are expected to be on-station at
+        #: mission start (e.g. pre-planned AEWC or refuelling). The scheduler will
+        #: set the TOT as early as possible and will not stagger these packages.
+        self.on_station_at_spawn: bool = False
+
         # Desired TOT as an offset from mission start. Obviously datetime.min is bogus,
         # but it's going to be replaced by whatever is scheduling the package very soon.
         # TODO: Constructor should maybe take the current time and use that to preserve
         # the old behavior?
         self.time_over_target: datetime = datetime.min
         self.waypoints: PackageWaypoints | None = None
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        if "on_station_at_spawn" not in state:
+            state["on_station_at_spawn"] = False
+        self.__dict__.update(state)
+
+    def set_on_station_at_spawn(
+        self, value: bool, default_start_type: StartType | None = None
+    ) -> None:
+        """Set the on-station flag and update flight start types accordingly.
+
+        When ``value`` is True, all non-helo flights are forced to IN_FLIGHT
+        so they spawn airborne at mission start. When False, flights are
+        restored to ``default_start_type`` if provided.
+        """
+        self.on_station_at_spawn = value
+        for flight in self.flights:
+            if flight.is_helo:
+                continue
+            if value:
+                flight.start_type = StartType.IN_FLIGHT
+            elif default_start_type is not None:
+                flight.start_type = default_start_type
 
     @property
     def has_players(self) -> bool:
@@ -237,6 +266,7 @@ class Package(RadioFrequencyContainer):
     def clone_package(package: Package) -> Package:
         clone = Package(package.target, package._db, package.auto_asap)
         clone.time_over_target = deepcopy(package.time_over_target)
+        clone.on_station_at_spawn = package.on_station_at_spawn
         for f in package.flights:
             cf = Flight.clone_flight(f)
             cf.flight_plan.layout = deepcopy(f.flight_plan.layout)
