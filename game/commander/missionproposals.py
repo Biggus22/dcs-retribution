@@ -57,9 +57,6 @@ class ProposedMission:
 
     asap: bool = field(default=False)
 
-    #: When True, this mission should be planned as a player-only package.
-    player_only: bool = field(default=False)
-
     def __str__(self) -> str:
         flights = ", ".join([str(f) for f in self.flights])
         return f"{self.location.name}: {flights}"
