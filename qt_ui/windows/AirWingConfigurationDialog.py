@@ -388,9 +388,7 @@ class SquadronConfigurationBox(QGroupBox):
             self.always_carrier_tanker.setChecked(
                 self.squadron.always_provide_carrier_tanker
             )
-            self.player_reserved_checkbox.setChecked(
-                self.squadron.player_reserved
-            )
+            self.player_reserved_checkbox.setChecked(self.squadron.player_reserved)
             self.player_list.setText(
                 "<br />".join(p.name for p in self.claim_players_from_squadron())
             )
