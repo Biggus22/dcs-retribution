@@ -66,7 +66,9 @@ def test_create_exclusion_zone(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_create_rejects_too_few_points(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch_latlng(monkeypatch)
     _patch_from_latlng(monkeypatch)
-    body = NewExclusionZoneJs(name="Zone", side="Blue", coordinates=[LeafletPoint(lat=1, lng=2)])
+    body = NewExclusionZoneJs(
+        name="Zone", side="Blue", coordinates=[LeafletPoint(lat=1, lng=2)]
+    )
     with pytest.raises(HTTPException) as exc:
         create_exclusion_zone(body, _game())  # type: ignore[arg-type]
     assert exc.value.status_code == 400
@@ -102,7 +104,9 @@ def test_create_allows_zone_over_front_line(monkeypatch: pytest.MonkeyPatch) -> 
     assert len(game.exclusion_zones[Player.BLUE]) == 1  # type: ignore[attr-defined]
 
 
-def test_create_allows_zone_away_from_front_line(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_create_allows_zone_away_from_front_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from unittest.mock import MagicMock
 
     _patch_latlng(monkeypatch)
