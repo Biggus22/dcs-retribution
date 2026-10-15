@@ -77,6 +77,17 @@ jest.mock("../terrainzones/TerrainZonesLayers", () => () => <div data-testid="la
 jest.mock("../cullingexclusionzones/CullingExclusionZones", () => () => <div data-testid="layer-culling-zones" />);
 jest.mock("../waypointdebugzones/WaypointDebugZonesControls", () => ({ WaypointDebugZonesControls: () => <div data-testid="layer-waypoint-debug" /> }));
 
+// LiberationMap uses RTK Query hooks for the exclusion-zone layer, which need a
+// real api reducer; stub the endpoints so the component renders with a bare store.
+jest.mock("../exclusionzones/ExclusionZonesLayer", () => () => <div data-testid="layer-exclusion-zones" />);
+jest.mock("../exclusionzones/ExclusionZoneDrawer", () => () => null);
+jest.mock("../../api/_liberationApi", () => ({
+  Player: { Blue: "Blue", Red: "Red" },
+  useListExclusionZonesQuery: () => ({ data: undefined }),
+  useReplanExclusionZonesMutation: () => [jest.fn()],
+  useDeleteExclusionZoneMutation: () => [jest.fn()],
+}));
+
 const renderWithRedux = (
   ui: React.ReactElement,
   initialMapState = {}
