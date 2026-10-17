@@ -51,6 +51,7 @@ export default function LiberationMap() {
       // The cache invalidation will still refresh the list.
     }
   };
+  const autoPrompted = useRef(false);
   const mapCenter = useAppSelector(selectMapCenter);
 
   // Recenter only when the campaign center changes (i.e. on game load), not on
@@ -63,11 +64,19 @@ export default function LiberationMap() {
     });
   }, [mapCenter]);
 
-  // Exclusion zone setup is manual-only via the "Set up exclusion zones"
-  // button. There used to be an auto-prompt here when the Blue zone list was
-  // empty, but that fired on every restart of a campaign that legitimately
-  // has no Blue zones, and dismissing it via Finish wiped the loaded ATO
-  // (see https://gitea.pitato.duckdns.org/pi/dcs-retribution/issues/10).
+  // At campaign start with no exclusion zones defined, prompt the user to set
+  // them up. Only auto-prompts once per game load.
+  useEffect(() => {
+    if (
+      zones &&
+      zones.length === 0 &&
+      !autoPrompted.current &&
+      !setupMode
+    ) {
+      autoPrompted.current = true;
+      setSetupMode(true);
+    }
+  }, [zones, setupMode]);
 
   const enterSetupMode = () => {
     if (zones && zones.length > 0) {
@@ -90,11 +99,6 @@ export default function LiberationMap() {
 
   const finishSetup = () => {
     replan();
-    setSetupMode(false);
-    setDrawingZones(false);
-  };
-
-  const cancelSetup = () => {
     setSetupMode(false);
     setDrawingZones(false);
   };
@@ -335,20 +339,6 @@ export default function LiberationMap() {
               }}
             >
               Finish
-            </button>
-            <button
-              type="button"
-              onClick={cancelSetup}
-              style={{
-                padding: "6px 10px",
-                background: "#ffffff",
-                color: "#000000",
-                border: "1px solid #999",
-                borderRadius: "4px",
-                cursor: "pointer",
-              }}
-            >
-              Cancel
             </button>
           </div>
         </div>
