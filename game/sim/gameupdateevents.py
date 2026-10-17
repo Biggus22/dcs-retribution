@@ -43,11 +43,6 @@ class GameUpdateEvents:
     game_unloaded: bool = False
     new_turn: bool = False
     shutting_down: bool = False
-    # Set when the UI enters or exits exclusion-zone drawing mode.
-    exclusion_zone_setup: bool = False
-    # Set when the autoplanner re-runs (e.g. after exclusion-zone edits) so the
-    # React client refetches the updated game state and flight plans.
-    planning_updated: bool = False
 
     @property
     def empty(self) -> bool:
@@ -164,14 +159,4 @@ class GameUpdateEvents:
 
     def shut_down(self) -> GameUpdateEvents:
         self.shutting_down = True
-        return self
-
-    def enter_exclusion_zone_setup(self) -> GameUpdateEvents:
-        """Notify the React client that the UI has entered exclusion-zone setup mode."""
-        self.exclusion_zone_setup = True
-        return self
-
-    def planning_updated_event(self) -> GameUpdateEvents:
-        """Notify the React client that the autoplanner has re-run and flight plans changed."""
-        self.planning_updated = True
         return self

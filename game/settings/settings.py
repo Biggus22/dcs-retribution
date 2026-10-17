@@ -599,19 +599,6 @@ class Settings:
         default=False,
         detail=("If checked, Bandit's cloud presets will become available."),
     )
-    max_attack_range_nm: int = bounded_int_option(
-        "Maximum attack range from friendly control points (NM)",
-        page=CAMPAIGN_MANAGEMENT_PAGE,
-        section=FLIGHT_PLANNER_AUTOMATION,
-        default=0,
-        min=0,
-        max=2000,
-        detail=(
-            "Maximum distance from the nearest friendly control point that the "
-            "auto-planner will plan attacks against. Targets farther away are "
-            "ignored by both the OWNFOR and OPFOR auto-planners. 0 means no limit."
-        ),
-    )
 
     # Pilots and Squadrons
     ai_pilot_levelling: bool = boolean_option(

@@ -239,43 +239,6 @@ const injectedRtkApi = api.injectEndpoints({
     >({
       query: (queryArg) => ({ url: `/iads-network/for-tgo/${queryArg.tgoId}` }),
     }),
-    listExclusionZones: build.query<
-      ListExclusionZonesApiResponse,
-      ListExclusionZonesApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/exclusion-zones/`,
-        params: { side: queryArg.side },
-      }),
-      providesTags: ["ExclusionZones"],
-    }),
-    createExclusionZone: build.mutation<
-      CreateExclusionZoneApiResponse,
-      CreateExclusionZoneApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/exclusion-zones/`,
-        method: "POST",
-        body: queryArg.body,
-      }),
-      invalidatesTags: ["ExclusionZones"],
-    }),
-    deleteExclusionZone: build.mutation<
-      DeleteExclusionZoneApiResponse,
-      DeleteExclusionZoneApiArg
-    >({
-      query: (queryArg) => ({
-        url: `/exclusion-zones/${queryArg.zoneId}`,
-        method: "DELETE",
-      }),
-      invalidatesTags: ["ExclusionZones"],
-    }),
-    replanExclusionZones: build.mutation<
-      ReplanExclusionZonesApiResponse,
-      ReplanExclusionZonesApiArg
-    >({
-      query: () => ({ url: `/exclusion-zones/replan`, method: "POST" }),
-    }),
   }),
   overrideExisting: false,
 });
@@ -554,39 +517,6 @@ export type UnculledZone = {
   position: LatLng;
   radius: number;
 };
-export enum Player {
-  Neutral = "Neutral",
-  Blue = "Blue",
-  Red = "Red",
-}
-export type ExclusionZone = {
-  id: string;
-  name: string;
-  side: Player;
-  polygon: LatLng[][];
-};
-export type ListExclusionZonesApiResponse =
-  /** status 200 Successful Response */ ExclusionZone[];
-export type ListExclusionZonesApiArg = {
-  side?: Player;
-};
-export type CreateExclusionZoneApiResponse =
-  /** status 200 Successful Response */ ExclusionZone;
-export type CreateExclusionZoneApiArg = {
-  body: {
-    name: string;
-    side: Player;
-    coordinates: LatLng[];
-  };
-};
-export type DeleteExclusionZoneApiResponse =
-  /** status 204 Successful Response */ undefined;
-export type DeleteExclusionZoneApiArg = {
-  zoneId: string;
-};
-export type ReplanExclusionZonesApiResponse =
-  /** status 204 Successful Response */ undefined;
-export type ReplanExclusionZonesApiArg = void;
 export type Game = {
   control_points: ControlPoint[];
   tgos: Tgo[];
@@ -639,8 +569,4 @@ export const {
   useSetWaypointPositionMutation,
   useGetIadsNetworkQuery,
   useGetIadsConnectionsForTgoQuery,
-  useListExclusionZonesQuery,
-  useCreateExclusionZoneMutation,
-  useDeleteExclusionZoneMutation,
-  useReplanExclusionZonesMutation,
 } = injectedRtkApi;

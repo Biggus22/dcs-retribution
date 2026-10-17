@@ -25,7 +25,6 @@ from game.server import EventStream
 from game.sim import GameUpdateEvents
 from game.theater.missiontarget import MissionTarget
 from qt_ui.models import GameModel, PackageModel
-from shapely.geometry import Point as ShapelyPoint
 from qt_ui.uiconstants import EVENT_ICONS
 from qt_ui.widgets.QFrequencyWidget import QFrequencyWidget
 from qt_ui.widgets.ato import QFlightList
@@ -356,30 +355,8 @@ class QNewPackageDialog(QPackageDialog):
         """
         if not super().package_valid():
             return
-        if self._target_in_exclusion_zone():
-            reply = QMessageBox.warning(
-                self,
-                "Target in exclusion zone",
-                "This target is inside a user-defined exclusion zone. The "
-                "auto-planner will not plan attacks here, but you are planning "
-                "this manually. Continue anyway?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            )
-            if reply == QMessageBox.StandardButton.No:
-                return
         super().on_save()
         self.ato_model.add_package(self.package_model.package)
-
-    def _target_in_exclusion_zone(self) -> bool:
-        target = self.package_model.mission_target
-        position = getattr(target, "position", None)
-        if position is None:
-            return False
-        zones = getattr(self.game_model.game, "exclusion_zones", [])
-        if not zones:
-            return False
-        point = ShapelyPoint(position.x, position.y)
-        return any(zone.polygon.contains(point) for zone in zones)
 
     def on_cancel(self) -> None:
         super().on_cancel()
