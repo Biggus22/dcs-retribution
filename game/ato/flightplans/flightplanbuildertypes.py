@@ -19,7 +19,6 @@ from .ibuilder import IBuilder
 from .ocaaircraft import OcaAircraftFlightPlan
 from .ocarunway import OcaRunwayFlightPlan
 from .packagerefueling import PackageRefuelingFlightPlan
-from .carrierrefueling import CarrierRefuelingFlightPlan
 from .planningerror import PlanningError
 from .pretensecargo import PretenseCargoFlightPlan
 from .sead import SeadFlightPlan
@@ -40,10 +39,6 @@ class FlightPlanBuilderTypes:
         from game.theater import FrontLine
 
         if flight.flight_type is FlightType.REFUELING:
-            if isinstance(flight.package.target, NavalControlPoint) and (
-                flight.package.target.is_friendly(flight.squadron.player)
-            ):
-                return CarrierRefuelingFlightPlan.builder_type()
             if flight.package.target.is_friendly(flight.squadron.player) or isinstance(
                 flight.package.target, FrontLine
             ):

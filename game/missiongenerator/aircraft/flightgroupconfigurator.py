@@ -39,7 +39,6 @@ from .waypoints import WaypointGenerator
 from ...ato.flightmember import FlightMember
 from ...ato.flightplans.aewc import AewcFlightPlan
 from ...ato.flightplans.packagerefueling import PackageRefuelingFlightPlan
-from ...ato.flightplans.carrierrefueling import CarrierRefuelingFlightPlan
 from ...ato.flightplans.theaterrefueling import TheaterRefuelingFlightPlan
 from ...radio.datalink import (
     DataLinkRegistry,
@@ -302,7 +301,6 @@ class FlightGroupConfigurator:
         elif (
             isinstance(self.flight.flight_plan, TheaterRefuelingFlightPlan)
             or isinstance(self.flight.flight_plan, PackageRefuelingFlightPlan)
-            or isinstance(self.flight.flight_plan, CarrierRefuelingFlightPlan)
             or isinstance(self.flight.flight_plan, RecoveryTankerFlightPlan)
         ):
             tacan = self.flight.tacan

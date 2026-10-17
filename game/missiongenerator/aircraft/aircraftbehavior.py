@@ -42,7 +42,6 @@ from game.ato import Flight, FlightType, Package
 from game.ato.flightplans.aewc import AewcFlightPlan
 from game.ato.flightplans.formationattack import FormationAttackLayout
 from game.ato.flightplans.packagerefueling import PackageRefuelingFlightPlan
-from game.ato.flightplans.carrierrefueling import CarrierRefuelingFlightPlan
 from game.ato.flightplans.shiprecoverytanker import (
     RecoveryTankerFlightPlan,
     recovery_task_altitude,
@@ -349,7 +348,6 @@ class AircraftBehavior:
         if not (
             isinstance(flight.flight_plan, TheaterRefuelingFlightPlan)
             or isinstance(flight.flight_plan, PackageRefuelingFlightPlan)
-            or isinstance(flight.flight_plan, CarrierRefuelingFlightPlan)
             or isinstance(flight.flight_plan, RecoveryTankerFlightPlan)
         ):
             logging.error(

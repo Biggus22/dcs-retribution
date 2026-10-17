@@ -83,12 +83,6 @@ class Squadron:
     #: When True, this squadron will always provide a recovery package at turn start.
     always_provide_recovery: bool = False
 
-    #: When True, this squadron will always provide a drogue/basket tanker
-    #: racetrack anchored near each friendly carrier at turn start. Only
-    #: drogue/buddy-store capable airframes are used; boom-only tankers are
-    #: never selected for this task.
-    always_provide_carrier_tanker: bool = False
-
     owned_aircraft: int = field(init=False, hash=False, compare=False, default=0)
     untasked_aircraft: int = field(init=False, hash=False, compare=False, default=0)
     pending_deliveries: int = field(init=False, hash=False, compare=False, default=0)
@@ -123,8 +117,6 @@ class Squadron:
             state["always_provide_tanker"] = False
         if "always_provide_recovery" not in state:
             state["always_provide_recovery"] = False
-        if "always_provide_carrier_tanker" not in state:
-            state["always_provide_carrier_tanker"] = False
         self.__dict__.update(state)
 
     def __str__(self) -> str:

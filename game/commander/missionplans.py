@@ -34,27 +34,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-#: Drogue/basket tanker preference order for carrier support. Variant IDs must
-#: match the ``variants`` keys in resources/units/aircraft/*.yaml. Entries that
-#: do not resolve (airframe absent) are skipped.
-PREFERRED_CARRIER_TANKER_VARIANT_IDS = (
-    "KC-135 Stratotanker MPRS",
-    "KC-130J",
-    "KC-130",
-)
-
-#: Boom-only tanker variant IDs. These are never used for carrier tanker
-#: support: carrier aircraft refuel by probe-and-drogue, so a boom tanker on
-#: station is a waste of resources. Everything else that is REFUELING-capable
-#: (S-3B Tanker, A-6E buddy store, F/A-18E/F buddy tankers, KC-10 Drogue,
-#: IL-78M, ...) remains eligible as fallback.
-BOOM_ONLY_TANKER_VARIANT_IDS = frozenset(
-    {
-        "KC-135 Stratotanker",
-        "KC-10 Extender (Boom)",
-    }
-)
-
 #: Package tasks that occupy strike-timing slots. One-click attack packages
 #: take the next free slot after these.
 OFFENSIVE_PACKAGE_TASKS = frozenset(
@@ -87,68 +66,6 @@ def _log_standing_skip(squadron: Squadron, task: FlightType) -> None:
     )
 
 
-def _plan_carrier_tanker_package(
-    fulfiller: PackageFulfiller, carrier: MissionTarget, now: datetime
-) -> Package | None:
-    """Plan a single drogue tanker package anchored near the carrier.
-
-    Tries the preferred drogue types in order (KC135MPRS, KC130J, KC130),
-    then falls back to any other REFUELING-capable airframe except boom-only
-    tankers (KC-135, KC-10 Boom), which cannot service carrier aircraft and
-    are never selected here. Returns None when no drogue/buddy tanker is
-    available.
-    """
-    from game.dcs.aircrafttype import AircraftType
-
-    tried_variant_ids: set[str] = set()
-    for variant_id in PREFERRED_CARRIER_TANKER_VARIANT_IDS:
-        try:
-            aircraft = AircraftType.named(variant_id)
-        except KeyError:
-            continue
-        tried_variant_ids.add(aircraft.variant_id)
-        package = fulfiller.plan_mission(
-            ProposedMission(
-                carrier,
-                [ProposedFlight(FlightType.REFUELING, 1, preferred_type=aircraft)],
-                asap=True,
-            ),
-            1,
-            now,
-            MultiEventTracer(),
-        )
-        if package is not None:
-            return package
-
-    candidates = fulfiller.coalition.air_wing.best_squadrons_for(
-        carrier, FlightType.REFUELING, 1, False, True
-    )
-    for squadron in candidates:
-        variant_id = squadron.aircraft.variant_id
-        if variant_id in BOOM_ONLY_TANKER_VARIANT_IDS:
-            continue
-        if variant_id in tried_variant_ids:
-            continue
-        tried_variant_ids.add(variant_id)
-        package = fulfiller.plan_mission(
-            ProposedMission(
-                carrier,
-                [
-                    ProposedFlight(
-                        FlightType.REFUELING, 1, preferred_type=squadron.aircraft
-                    )
-                ],
-                asap=True,
-            ),
-            1,
-            now,
-            MultiEventTracer(),
-        )
-        if package is not None:
-            return package
-    return None
-
-
 def generate_standing_flights(coalition: Coalition, now: datetime) -> None:
     """Generate standing tasking packages for squadrons with always-provide flags.
 
@@ -160,8 +77,6 @@ def generate_standing_flights(coalition: Coalition, now: datetime) -> None:
     the providing squadron itself; each planned package consumes aircraft, so
     consecutive packages naturally tend toward different squadrons. Escorts
     are omitted. Recovery is only generated for carrier‑based squadrons.
-    Carrier tankers generate one drogue package per friendly carrier per
-    flagged squadron.
     """
     fulfiller = PackageFulfiller(
         coalition,
@@ -248,32 +163,6 @@ def generate_standing_flights(coalition: Coalition, now: datetime) -> None:
                     "Standing recovery skipped for %s: not a carrier base",
                     squadron.name,
                 )
-
-        # --- Carrier tanker (drogue/basket, anchored near each carrier) ---
-        if squadron.always_provide_carrier_tanker:
-            from game.commander.objectivefinder import ObjectiveFinder
-
-            finder = ObjectiveFinder(coalition.game, coalition.player)
-            carriers = list(finder.friendly_naval_control_points())
-            if not carriers:
-                logger.warning(
-                    "Standing carrier tanker skipped for %s: no friendly carriers",
-                    squadron.name,
-                )
-            for carrier in carriers:
-                package = _plan_carrier_tanker_package(fulfiller, carrier, now)
-                if package is not None:
-                    package.on_station_at_spawn = True
-                    coalition.ato.add_package(package)
-                    logger.info(
-                        "Standing carrier tanker planned for %s "
-                        "(flag: %s, provider: %s)",
-                        carrier.name,
-                        squadron.name,
-                        package.flights[0].squadron.name if package.flights else "?",
-                    )
-                else:
-                    _log_standing_skip(squadron, FlightType.REFUELING)
 
 
 def plan_barcap_package(
