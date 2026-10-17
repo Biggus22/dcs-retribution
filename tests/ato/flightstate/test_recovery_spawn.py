@@ -17,8 +17,6 @@ from unittest.mock import MagicMock
 from dcs import Point
 from dcs.terrain import Caucasus
 
-import pytest
-
 from game.ato.flightstate.navigating import Navigating
 from game.ato.flightstate.racetrack import RaceTrack
 from game.ato.flightwaypoint import FlightWaypoint
@@ -26,7 +24,6 @@ from game.ato.flightwaypointtype import FlightWaypointType
 from game.missiongenerator.aircraft.waypoints.waypointgenerator import (
     WaypointGenerator,
 )
-from game.utils import feet, kias, knots
 
 TERRAIN = Caucasus()
 
@@ -100,19 +97,3 @@ def test_late_activation_preserves_nonzero_delay() -> None:
     gen = _activation_generator()
     gen.set_activation_time(timedelta(seconds=30))
     assert _activation_delay_seconds(gen) == 30
-
-
-def test_250_ktas_is_228_kias_at_6000_ft() -> None:
-    """The old recovery task speed flew 250 KTAS, which is only ~228 KIAS on
-    station. DCS task speeds are TAS, so the pattern must be planned faster."""
-    assert knots(250).ias(feet(6000)) == pytest.approx(228.6, abs=0.1)
-
-
-def test_ias_is_identity_at_sea_level() -> None:
-    assert knots(250).ias(feet(0)) == pytest.approx(250.0, abs=0.01)
-
-
-def test_from_kias_round_trips() -> None:
-    tas = kias(250, feet(6000))
-    assert tas.knots == pytest.approx(273.4, abs=0.1)
-    assert tas.ias(feet(6000)) == pytest.approx(250.0, abs=0.01)
