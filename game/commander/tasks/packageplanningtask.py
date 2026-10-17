@@ -123,9 +123,6 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
                 and FlightType.AEWC in [f.task for f in self.flights]
             ):
                 asap = True
-            # Player-reserved squadrons are excluded from AI planning via
-            # can_auto_assign_mission, so they remain available for manual
-            # player flight planning. No split planning is performed here.
             self.package = fulfiller.plan_mission(
                 ProposedMission(self.target, self.flights, asap=asap),
                 self.purchase_multiplier,

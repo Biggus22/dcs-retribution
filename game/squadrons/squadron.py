@@ -74,14 +74,6 @@ class Squadron:
     #: are still usable for ferry flights and manual planning.
     player_reserve: int = 0
 
-    #: When True, this squadron is reserved exclusively for player missions.
-    #: The autoplanner will not assign AI aircraft to this squadron's flights.
-    player_reserved: bool = False
-
-    #: Specific mission types reserved for player missions. When non-empty,
-    #: only these roles will be planned as player-only packages.
-    reserved_mission_types: set[FlightType] = field(default_factory=set)
-
     #: When True, this squadron will always provide an AEWC package at turn start.
     always_provide_aewc: bool = False
 
@@ -133,10 +125,6 @@ class Squadron:
             state["always_provide_recovery"] = False
         if "always_provide_carrier_tanker" not in state:
             state["always_provide_carrier_tanker"] = False
-        if "player_reserved" not in state:
-            state["player_reserved"] = False
-        if "reserved_mission_types" not in state:
-            state["reserved_mission_types"] = set()
         self.__dict__.update(state)
 
     def __str__(self) -> str:
@@ -397,8 +385,6 @@ class Squadron:
         return self.aircraft.capable_of(task)
 
     def can_auto_assign(self, task: FlightType) -> bool:
-        if self.player_reserved:
-            return False
         return task in self.auto_assignable_mission_types
 
     def can_auto_assign_mission(
@@ -410,8 +396,6 @@ class Squadron:
         this_turn: bool,
         ignore_range: bool = False,
     ) -> bool:
-        if self.player_reserved:
-            return False
         if (
             self.location.cptype.name in ["FOB", "FARP"]
             and not self.aircraft.helicopter
@@ -481,71 +465,6 @@ class Squadron:
         return (
             self.can_provide_pilots(count) and self.effective_untasked_aircraft >= count
         )
-
-    def can_player_assign_mission(
-        self,
-        location: MissionTarget,
-        task: FlightType,
-        size: int,
-        heli: bool,
-        this_turn: bool,
-        ignore_range: bool = False,
-    ) -> bool:
-        """Check if this squadron can be assigned a player mission.
-
-        Uses ``untasked_aircraft`` directly (not ``effective_untasked_aircraft``)
-        because player-reserved squadrons are exclusively for player missions.
-        """
-        if self.player_reserved and self.reserved_mission_types:
-            if task not in self.reserved_mission_types:
-                return False
-        if (
-            self.location.cptype.name in ["FOB", "FARP"]
-            and not self.aircraft.helicopter
-        ):
-            return False
-        if not self.can_auto_assign(task):
-            return False
-        if this_turn and not self.can_fulfill_flight(size):
-            return False
-
-        if task in [FlightType.ESCORT, FlightType.SEAD_ESCORT]:
-            if heli and not self.aircraft.helicopter and not self.aircraft.lha_capable:
-                return False
-            if not heli and self.aircraft.helicopter:
-                return False
-
-        if heli and task == FlightType.REFUELING:
-            return False
-
-        if ignore_range:
-            return True
-
-        distance_to_target = meters(location.distance_to(self.location))
-        max_plane_dist = nautical_miles(
-            self.coalition.game.settings.max_mission_range_planes
-        )
-        max_heli_dist = nautical_miles(
-            self.coalition.game.settings.max_mission_range_helicopters
-        )
-        if self.aircraft.helicopter:
-            return distance_to_target <= max(
-                self.aircraft.max_mission_range, max_heli_dist
-            )
-        return distance_to_target <= max(
-            self.aircraft.max_mission_range, max_plane_dist
-        )
-
-    def claim_player_pilot(self) -> Optional[Pilot]:
-        """Claim a player pilot from the available pool.
-
-        Returns None if no player pilots are available.
-        """
-        for pilot in self.available_pilots:
-            if pilot.player:
-                self.available_pilots.remove(pilot)
-                return pilot
-        return None
 
     @property
     def effective_untasked_aircraft(self) -> int:

@@ -81,8 +81,6 @@ class PatrollingFlightPlan(StandardFlightPlan[LayoutT], UiZoneDisplay, ABC):
         return None
 
     def takeoff_time(self) -> datetime:
-        if self.patrol_start_time == datetime.min:
-            return datetime.min
         return self.patrol_start_time - self._travel_time_to_waypoint(self.tot_waypoint)
 
     @property
