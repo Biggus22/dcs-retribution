@@ -67,7 +67,6 @@ class AirWing:
         this_turn: bool,
         preferred_type: Optional[AircraftType] = None,
         ignore_range: bool = False,
-        prefer_naval: Optional[bool] = None,
     ) -> list[Squadron]:
         airfield_cache = ObjectiveDistanceCache.get_closest_airfields(location)
         best_aircraft = AircraftType.priority_list_for_task(task)
@@ -98,7 +97,7 @@ class AirWing:
                 )
             )
 
-        ranked = sorted(
+        return sorted(
             ordered,
             key=lambda s: (
                 # This looks like the opposite of what we want because False sorts
@@ -110,16 +109,6 @@ class AirWing:
                 + best_aircraft.index(s.aircraft) / len(best_aircraft),
             ),
         )
-        if prefer_naval is None:
-            return ranked
-        # Hard same-origin preference with fallback: keep carrier-based and
-        # land-based packages together (carriers are often distant from land
-        # bases, so mixing origins wastes resources). Only fall back to the
-        # other category when no same-category squadron is capable and in range.
-        same_origin = [s for s in ranked if s.location.is_fleet == prefer_naval]
-        if same_origin:
-            return same_origin
-        return ranked
 
     def best_squadron_for(
         self,
@@ -130,17 +119,9 @@ class AirWing:
         this_turn: bool,
         preferred_type: Optional[AircraftType] = None,
         ignore_range: bool = False,
-        prefer_naval: Optional[bool] = None,
     ) -> Optional[Squadron]:
         for squadron in self.best_squadrons_for(
-            location,
-            task,
-            size,
-            heli,
-            this_turn,
-            preferred_type,
-            ignore_range,
-            prefer_naval,
+            location, task, size, heli, this_turn, preferred_type, ignore_range
         ):
             return squadron
         return None
