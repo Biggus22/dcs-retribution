@@ -1,7 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QPixmap
 from PySide6.QtWidgets import (
-    QCheckBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -51,8 +50,6 @@ class QBaseMenu2(QDialog):
         self.cp = cp
         self.game_model = game_model
         self.objectName = "menuDialogue"
-        # Set when the Defend row is shown (friendly control points only).
-        self.end_to_end_box = None
 
         if self.cp.captured.is_blue:
             self.deliveryEvent = None
@@ -155,24 +152,6 @@ class QBaseMenu2(QDialog):
 
             runway_attack_button.setProperty("style", "btn-danger")
             runway_attack_button.clicked.connect(self.new_package)
-
-        side = Player.BLUE if self.game_model.is_ownfor else Player.RED
-        if not self.cp.is_friendly(side):
-            attack_button = QPushButton("Attack")
-            attack_button.setProperty("style", "btn-danger")
-            attack_button.clicked.connect(self.attack)
-            bottom_row.addWidget(attack_button)
-        else:
-            end_to_end_box = QCheckBox("End-to-end")
-            end_to_end_box.setToolTip(
-                "Generate follow-on BARCAPs covering the mission window."
-            )
-            bottom_row.addWidget(end_to_end_box)
-            self.end_to_end_box = end_to_end_box
-            defend_button = QPushButton("Defend")
-            defend_button.setProperty("style", "btn-success")
-            defend_button.clicked.connect(self.defend)
-            bottom_row.addWidget(defend_button)
 
         if self.cp.captured.is_blue and self.has_transfer_destinations:
             transfer_button = QPushButton("Transfer Units")
@@ -407,86 +386,6 @@ class QBaseMenu2(QDialog):
 
     def new_package(self) -> None:
         Dialog.open_new_package_dialog(self.cp, parent=self.window())
-
-    def attack(self) -> None:
-        """Plans an AUTO strike package for this control point's best objective."""
-        from game.commander.missionplans import (
-            plan_offensive_package,
-            resolve_auto_target,
-        )
-
-        game = self.game_model.game
-        if game is None:
-            return
-        side = Player.BLUE if self.game_model.is_ownfor else Player.RED
-        target, task = resolve_auto_target(game, side, self.cp)
-        if target is None or task is None:
-            self._status(f"Attack: no strikable objectives at {self.cp.name}.")
-            return
-        coalition = game.blue if side.is_blue else game.red
-        package = plan_offensive_package(
-            coalition,
-            target,
-            task,
-            game.conditions.start_time,
-            game.db.flights,
-            game.settings,
-        )
-        if package is None:
-            self._status(
-                f"Attack: no package planned for {self.cp.name} (no aircraft)."
-            )
-            return
-        ato_model = self.game_model.ato_model_for(side)
-        ato_model.add_package(package)
-        events = GameUpdateEvents()
-        for flight in package.flights:
-            events.new_flight(flight)
-        EventStream.put_nowait(events)
-        self._status(
-            f"Attack: [{task.value}] {target.name} added to the ATO, "
-            f"TOT {package.time_over_target:%H:%M}."
-        )
-
-    def _status(self, message: str) -> None:
-        window = self.window()
-        bar = getattr(window, "statusBar", None)
-        if callable(bar):
-            bar().showMessage(message)
-
-    def defend(self) -> None:
-        """Plans a BARCAP over this control point, straight to the ATO."""
-        from game.commander.missionplans import (
-            generate_barcap_chain,
-            plan_barcap_package,
-        )
-
-        game = self.game_model.game
-        if game is None:
-            return
-        side = Player.BLUE if self.game_model.is_ownfor else Player.RED
-        coalition = game.blue if side.is_blue else game.red
-        now = game.conditions.start_time
-        package = plan_barcap_package(
-            coalition, self.cp, now, game.db.flights, game.settings
-        )
-        if package is None:
-            self._status(f"Defend: no BARCAP planned for {self.cp.name}.")
-            return
-        ato_model = self.game_model.ato_model_for(side)
-        events = GameUpdateEvents()
-        ato_model.add_package(package)
-        for flight in package.flights:
-            events.new_flight(flight)
-        count = 1
-        if self.end_to_end_box is not None and self.end_to_end_box.isChecked():
-            for follow_on in generate_barcap_chain(coalition, package, now):
-                ato_model.add_package(follow_on)
-                for flight in follow_on.flights:
-                    events.new_flight(flight)
-                count += 1
-        EventStream.put_nowait(events)
-        self._status(f"Defend: {count} BARCAP package(s) for {self.cp.name}.")
 
     def open_transfer_dialog(self) -> None:
         NewUnitTransferDialog(self.game_model, self.cp, parent=self.window()).show()

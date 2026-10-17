@@ -114,31 +114,6 @@ class QGroundObjectMenu(QDialog):
         if self.show_buy_sell_actions and self.ground_object.purchasable:
             # if not purchasable but is_iads => naval unit
             self.mainLayout.addLayout(self.actionLayout)
-
-        side = Player.BLUE if self.game_model.is_ownfor else Player.RED
-        if not self.ground_object.is_dead and not self.ground_object.is_friendly(
-            to_player=side
-        ):
-            strike_row = QHBoxLayout()
-            self.attack_button = QPushButton("Attack")
-            self.attack_button.setProperty("style", "btn-danger")
-            self.attack_button.clicked.connect(self.attack)
-            strike_row.addWidget(self.attack_button)
-            self.mainLayout.addLayout(strike_row)
-
-        if self.cp.is_friendly(to_player=side):
-            defend_row = QHBoxLayout()
-            self.end_to_end_box = QCheckBox("End-to-end")
-            self.end_to_end_box.setToolTip(
-                "Generate follow-on BARCAPs covering the mission window."
-            )
-            defend_row.addWidget(self.end_to_end_box)
-            self.defend_button = QPushButton("Defend")
-            self.defend_button.setProperty("style", "btn-success")
-            self.defend_button.clicked.connect(self.defend)
-            defend_row.addWidget(self.defend_button)
-            self.mainLayout.addLayout(defend_row)
-
         self.setLayout(self.mainLayout)
 
     @property
@@ -325,84 +300,6 @@ class QGroundObjectMenu(QDialog):
         )
         if self.subwindow.exec_():
             self.update_game()
-
-    def attack(self) -> None:
-        """Plans a strike package against this objective, straight to the ATO."""
-        from game.commander.missionplans import (
-            infer_attack_task,
-            plan_offensive_package,
-        )
-
-        game = self.game_model.game
-        if game is None:
-            return
-        side = Player.BLUE if self.game_model.is_ownfor else Player.RED
-        coalition = game.blue if side.is_blue else game.red
-        task = infer_attack_task(self.ground_object)
-        package = plan_offensive_package(
-            coalition,
-            self.ground_object,
-            task,
-            game.conditions.start_time,
-            game.db.flights,
-            game.settings,
-        )
-        if package is None:
-            self._status(
-                f"Attack: no package planned for {self.ground_object.name} "
-                "(no objectives or no aircraft)."
-            )
-            return
-        ato_model = self.game_model.ato_model_for(side)
-        ato_model.add_package(package)
-        events = GameUpdateEvents()
-        for flight in package.flights:
-            events.new_flight(flight)
-        EventStream.put_nowait(events)
-        self._status(
-            f"Attack: [{task.value}] {self.ground_object.name} added to the ATO, "
-            f"TOT {package.time_over_target:%H:%M}."
-        )
-
-    def _status(self, message: str) -> None:
-        window = self.window()
-        bar = getattr(window, "statusBar", None)
-        if callable(bar):
-            bar().showMessage(message)
-
-    def defend(self) -> None:
-        """Plans a BARCAP over this site's control point, straight to the ATO."""
-        from game.commander.missionplans import (
-            generate_barcap_chain,
-            plan_barcap_package,
-        )
-
-        game = self.game_model.game
-        if game is None:
-            return
-        side = Player.BLUE if self.game_model.is_ownfor else Player.RED
-        coalition = game.blue if side.is_blue else game.red
-        now = game.conditions.start_time
-        package = plan_barcap_package(
-            coalition, self.cp, now, game.db.flights, game.settings
-        )
-        if package is None:
-            self._status(f"Defend: no BARCAP planned for {self.cp.name}.")
-            return
-        ato_model = self.game_model.ato_model_for(side)
-        events = GameUpdateEvents()
-        ato_model.add_package(package)
-        for flight in package.flights:
-            events.new_flight(flight)
-        count = 1
-        if self.end_to_end_box.isChecked():
-            for follow_on in generate_barcap_chain(coalition, package, now):
-                ato_model.add_package(follow_on)
-                for flight in follow_on.flights:
-                    events.new_flight(flight)
-                count += 1
-        EventStream.put_nowait(events)
-        self._status(f"Defend: {count} BARCAP package(s) for {self.cp.name}.")
 
     def update_game(self) -> None:
         events = GameUpdateEvents()

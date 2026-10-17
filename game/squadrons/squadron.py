@@ -69,20 +69,6 @@ class Squadron:
         init=False, hash=False, compare=False, default=None
     )
 
-    #: Number of aircraft the autoplanner should treat as unavailable, reserved for
-    #: manual player missions. The autoplanner will not claim these aircraft, but they
-    #: are still usable for ferry flights and manual planning.
-    player_reserve: int = 0
-
-    #: When True, this squadron will always provide an AEWC package at turn start.
-    always_provide_aewc: bool = False
-
-    #: When True, this squadron will always provide a refuelling package at turn start.
-    always_provide_tanker: bool = False
-
-    #: When True, this squadron will always provide a recovery package at turn start.
-    always_provide_recovery: bool = False
-
     owned_aircraft: int = field(init=False, hash=False, compare=False, default=0)
     untasked_aircraft: int = field(init=False, hash=False, compare=False, default=0)
     pending_deliveries: int = field(init=False, hash=False, compare=False, default=0)
@@ -109,14 +95,6 @@ class Squadron:
             state["destroyed_aircraft"] = 0
         if "purchased_aircraft" not in state:
             state["purchased_aircraft"] = 0
-        if "player_reserve" not in state:
-            state["player_reserve"] = 0
-        if "always_provide_aewc" not in state:
-            state["always_provide_aewc"] = False
-        if "always_provide_tanker" not in state:
-            state["always_provide_tanker"] = False
-        if "always_provide_recovery" not in state:
-            state["always_provide_recovery"] = False
         self.__dict__.update(state)
 
     def __str__(self) -> str:
@@ -398,7 +376,7 @@ class Squadron:
             return False
         if not self.can_auto_assign(task):
             return False
-        if this_turn and not self.can_autoplan_flight(size):
+        if this_turn and not self.can_fulfill_flight(size):
             return False
 
         if task in [FlightType.ESCORT, FlightType.SEAD_ESCORT]:
@@ -451,22 +429,6 @@ class Squadron:
 
     def can_fulfill_flight(self, count: int) -> bool:
         return self.can_provide_pilots(count) and self.untasked_aircraft >= count
-
-    def can_autoplan_flight(self, count: int) -> bool:
-        """Like can_fulfill_flight, but excludes aircraft reserved for player missions."""
-        return (
-            self.can_provide_pilots(count) and self.effective_untasked_aircraft >= count
-        )
-
-    @property
-    def effective_untasked_aircraft(self) -> int:
-        """Aircraft available for autoplanner tasking, excluding player reserves.
-
-        Returns the same value as ``untasked_aircraft`` when no player reserve is
-        configured. Ferry flights and manual planning ignore this and use
-        ``untasked_aircraft`` directly.
-        """
-        return max(0, self.untasked_aircraft - self.player_reserve)
 
     def refund_orders(self, count: Optional[int] = None) -> None:
         if count is None:

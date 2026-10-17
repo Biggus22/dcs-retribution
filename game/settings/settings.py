@@ -723,30 +723,6 @@ class Settings:
         HQ_AUTOMATION_SECTION,
         default=False,
     )
-    opfor_auto_ato_behavior: AutoAtoBehavior = choices_option(
-        "Red automatic package planning behavior",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        HQ_AUTOMATION_SECTION,
-        default=AutoAtoBehavior.Default,
-        choices={v.value: v for v in AutoAtoBehavior},
-        detail=(
-            "Controls the red autoplanner. Disabled skips all red HTN planning. "
-            "Aircraft auto-purchase is directed by the auto-planner, so disabling "
-            "auto-planning disables auto-purchase."
-        ),
-    )
-    opfor_auto_ato_behavior_awacs: bool = boolean_option(
-        "Red automatic AWACS package planning",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        HQ_AUTOMATION_SECTION,
-        default=True,
-    )
-    opfor_auto_ato_behavior_tankers: bool = boolean_option(
-        "Red automatic tanker package planning",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        HQ_AUTOMATION_SECTION,
-        default=True,
-    )
     auto_ato_player_missions_asap: bool = boolean_option(
         "Automatically generated packages with players are scheduled ASAP",
         CAMPAIGN_MANAGEMENT_PAGE,
@@ -875,48 +851,6 @@ class Settings:
         max=250,
         detail="A larger number will force the auto-planner to stick with squadrons that have a matching primary task."
         " A smaller number will ignore squadrons with a matching primary task that are too far out.",
-    )
-
-    # Offensive pacing (per-side)
-    ownfor_offensive_interval_min: int = bounded_int_option(
-        "Blue offensive strike interval (min)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        FLIGHT_PLANNER_AUTOMATION,
-        default=15,
-        min=5,
-        max=60,
-        detail="Minimum time (in minutes) between successive blue offensive "
-        "strike packages. First strike launches at mission start + interval.",
-    )
-    ownfor_offensive_jitter_min: int = bounded_int_option(
-        "Blue offensive strike jitter (min)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        FLIGHT_PLANNER_AUTOMATION,
-        default=5,
-        min=0,
-        max=30,
-        detail="Random ± variation (in minutes) applied to each blue offensive "
-        "package TOT. May cause adjacent strikes to swap chronological order.",
-    )
-    opfor_offensive_interval_min: int = bounded_int_option(
-        "Red offensive strike interval (min)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        FLIGHT_PLANNER_AUTOMATION,
-        default=15,
-        min=5,
-        max=60,
-        detail="Minimum time (in minutes) between successive red offensive "
-        "strike packages. First strike launches at mission start + interval.",
-    )
-    opfor_offensive_jitter_min: int = bounded_int_option(
-        "Red offensive strike jitter (min)",
-        CAMPAIGN_MANAGEMENT_PAGE,
-        FLIGHT_PLANNER_AUTOMATION,
-        default=5,
-        min=0,
-        max=30,
-        detail="Random ± variation (in minutes) applied to each red offensive "
-        "package TOT. May cause adjacent strikes to swap chronological order.",
     )
 
     # Mission Generator
@@ -1760,23 +1694,3 @@ class Settings:
             return timedelta(minutes=value)
         else:
             return obj
-
-    # ── Per-side autoplanner helpers ──────────────────────────────────
-
-    def auto_ato_behavior_for(self, is_blue: bool) -> AutoAtoBehavior:
-        """Return the autoplanner behaviour for the given side."""
-        if is_blue:
-            return self.auto_ato_behavior
-        return self.opfor_auto_ato_behavior
-
-    def auto_ato_behavior_awacs_for(self, is_blue: bool) -> bool:
-        """Return whether AWACS packages should be auto-planned for the given side."""
-        if is_blue:
-            return self.auto_ato_behavior_awacs
-        return self.opfor_auto_ato_behavior_awacs
-
-    def auto_ato_behavior_tankers_for(self, is_blue: bool) -> bool:
-        """Return whether tanker packages should be auto-planned for the given side."""
-        if is_blue:
-            return self.auto_ato_behavior_tankers
-        return self.opfor_auto_ato_behavior_tankers
