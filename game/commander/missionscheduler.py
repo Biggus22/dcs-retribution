@@ -53,28 +53,9 @@ class MissionScheduler:
         max_carrier_simultaneous_barcaps = 2  # TODO: make configurable
         carrier_barcaps: dict[MissionTarget, int] = defaultdict(int)
 
-        max_offset = self.desired_mission_length.total_seconds()
-        # Generate pacing offsets: first package at mission start (offset 0),
-        # subsequent packages spaced by interval + jitter.
-        # Stop once the offset would exceed the desired mission duration
-        # window, since later packages cannot take off within the allowed time.
-        raw_times = offensive_pacing_times(len(stagger_packages), interval, jitter)
-        # Shift so first package has offset 0 (mission start), preserving
-        # interval spacing between subsequent packages.
-        if raw_times:
-            first_offset = raw_times[0].total_seconds()
-            adjusted = [timedelta(seconds=t.total_seconds() - first_offset) for t in raw_times]
-            # Clip negatives to 0 (can happen with jitter)
-            adjusted = [timedelta(seconds=max(0, t.total_seconds())) for t in adjusted]
-        else:
-            adjusted = []
-        # Apply window gating: trim trailing offsets that exceed the window,
-        # then pad front with zeros so remaining packages start at offset 0.
-        while adjusted and adjusted[-1].total_seconds() > max_offset:
-            adjusted.pop()
-        while len(adjusted) < len(stagger_packages):
-            adjusted.insert(0, timedelta(0))
-        start_times = iter(adjusted)
+        start_times = iter(
+            offensive_pacing_times(len(stagger_packages), interval, jitter)
+        )
         for package in self.coalition.ato.packages:
             if package.primary_task is FlightType.RECOVERY:
                 continue
