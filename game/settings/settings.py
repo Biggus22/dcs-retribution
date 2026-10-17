@@ -753,6 +753,17 @@ class Settings:
         HQ_AUTOMATION_SECTION,
         default=True,
     )
+    auto_ato_player_packages: bool = boolean_option(
+        "Enable player-only package planning from reserved squadrons",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        HQ_AUTOMATION_SECTION,
+        default=True,
+        detail=(
+            "When enabled, the autoplanner will create player-only packages "
+            "from squadrons marked as player-reserved. Player packages contain "
+            "only player pilots — no AI aircraft are mixed in."
+        ),
+    )
     automate_front_line_stance: bool = boolean_option(
         "Automatically manage front line stances",
         CAMPAIGN_MANAGEMENT_PAGE,
