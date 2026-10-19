@@ -11,8 +11,9 @@ from game.theater import MissionTarget
 @dataclass
 class PlanRefueling(PackagePlanningTask[MissionTarget]):
     def preconditions_met(self, state: TheaterState) -> bool:
-        if not state.context.settings.auto_ato_behavior_tankers_for(
+        if (
             state.context.coalition.player.is_blue
+            and not state.context.settings.auto_ato_behavior_tankers
         ):
             return False
         if not super().preconditions_met(state):
@@ -25,3 +26,4 @@ class PlanRefueling(PackagePlanningTask[MissionTarget]):
 
     def propose_flights(self) -> None:
         self.propose_flight(FlightType.REFUELING, 1)
+        self.propose_flight(FlightType.ESCORT, 2)

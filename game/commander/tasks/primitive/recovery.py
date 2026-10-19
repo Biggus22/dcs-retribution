@@ -13,8 +13,9 @@ MARGIN = 4  # assume 4 aircraft can land without refueling
 @dataclass
 class PlanRecovery(PackagePlanningTask[ControlPoint]):
     def preconditions_met(self, state: TheaterState) -> bool:
-        if not state.context.settings.auto_ato_behavior_tankers_for(
+        if (
             state.context.coalition.player.is_blue
+            and not state.context.settings.auto_ato_behavior_tankers
         ):
             return False
         ac_per_tanker = state.context.settings.aircraft_per_recovery_tanker

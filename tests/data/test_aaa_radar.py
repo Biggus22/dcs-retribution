@@ -13,10 +13,8 @@ from game.dcs.groundunittype import GroundUnitType
 from game.factions.faction import Faction
 from game.layout.layout import TgoLayout, TgoLayoutGroup, TgoLayoutUnitGroup
 
-# The SON-9 "Fire Can" is the only stand-alone AAA gun-laying radar. High Digit
-# SAMs 2.1.0 retired the duplicate "AAA SON-9 Fire Can" variant, leaving only the
-# SON-9 file's variant in this tree.
-FIRE_CAN_VARIANTS = ["AAA Fire Can SON-9"]
+# The two SON-9 "Fire Can" variants are the only stand-alone AAA gun-laying radars.
+FIRE_CAN_VARIANTS = ["AAA Fire Can SON-9", "AAA SON-9 Fire Can"]
 # A KS-19 gun, the only gun the Fire Can should ever be paired with.
 KS19_GUN_VARIANT = "AAA KS-19 100mm"
 # A non-KS-19 AAA gun, which must never be given a Fire Can.

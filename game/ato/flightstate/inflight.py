@@ -89,12 +89,6 @@ class InFlight(FlightState, ABC):
             return Completed(self.flight, self.settings)
         if self.next_waypoint.waypoint_type is FlightWaypointType.PATROL_TRACK:
             return RaceTrack(self.flight, self.settings, new_index)
-        if self.next_waypoint.waypoint_type is FlightWaypointType.RECOVERY_TANKER:
-            # Recovery stations hold like racetracks so fast-forward keeps the
-            # flight on station. The actual pattern is flown by DCS via the
-            # RecoveryTanker task; this only pins the sim state (and hence the
-            # spawn position) to the station. See issue #5.
-            return RaceTrack(self.flight, self.settings, new_index)
         if self.next_waypoint.waypoint_type is FlightWaypointType.LOITER:
             return Loiter(self.flight, self.settings, new_index)
         return Navigating(self.flight, self.settings, new_index)

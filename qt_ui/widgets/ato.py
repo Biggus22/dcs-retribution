@@ -30,9 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from game.ato.flight import Flight
-from game.ato.flighttype import FlightType
 from game.ato.package import Package
-from game.commander.missionplans import generate_barcap_chain
 from game.server import EventStream
 from game.sim import GameUpdateEvents
 from .QLabeledWidget import QLabeledWidget
@@ -314,7 +312,6 @@ class QPackageList(QListView):
 
     def __init__(self, game_model: GameModel, model: AtoModel) -> None:
         super().__init__()
-        self.game_model = game_model
         self.ato_model = model
         self.setModel(model)
         self.setItemDelegate(PackageDelegate(game_model))
@@ -382,42 +379,7 @@ class QPackageList(QListView):
         delete_action.triggered.connect(lambda: self.delete_package(index))
         menu.addAction(delete_action)
 
-        if index.isValid():
-            package_model = self.ato_model.get_package_model(index)
-            if package_model.package.primary_task in {
-                FlightType.BARCAP,
-                FlightType.TARCAP,
-            }:
-                menu.addSeparator()
-                rotate_action = QAction("Generate rotation to mission end")
-                rotate_action.triggered.connect(lambda: self.generate_rotation(index))
-                menu.addAction(rotate_action)
-
         menu.exec_(event.globalPos())
-
-    def generate_rotation(self, index: QModelIndex) -> None:
-        package_model = self.ato_model.get_package_model(index)
-        game = self.game_model.game
-        if game is None:
-            return
-        now = game.conditions.start_time
-        coalition = game.blue if self.game_model.is_ownfor else game.red
-        packages = generate_barcap_chain(coalition, package_model.package, now)
-        if not packages:
-            QMessageBox.information(
-                None,
-                "No rotation created",
-                "No follow-on BARCAPs could be generated "
-                "(mission window is full or no aircraft remain).",
-            )
-            return
-        for p in packages:
-            self.ato_model.add_package(p)
-        QMessageBox.information(
-            None,
-            "Rotation created",
-            f"{len(packages)} follow-on BARCAP package(s) added to the ATO.",
-        )
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         # Delete/Supr cancels (deletes) the selected package, so several can be

@@ -160,19 +160,8 @@ class TheaterState(WorldState["TheaterState"]):
     ) -> TheaterState:
         coalition = game.coalition_for(player)
         finder = ObjectiveFinder(game, player)
-        # Armed recon and BAI target control points directly (not via the
-        # filtered objective iterators), so exclude any CP that falls inside an
-        # exclusion zone here.
-        ordered_capturable_points = [
-            cp
-            for cp in finder.prioritized_points()
-            if finder._is_valid_attack_target(cp)
-        ]
-        air_assault_capturable_points = [
-            cp
-            for cp in finder.air_assault_targets()
-            if finder._is_valid_attack_target(cp)
-        ]
+        ordered_capturable_points = finder.prioritized_points()
+        air_assault_capturable_points = finder.air_assault_targets()
 
         context = PersistentContext(
             game.db,

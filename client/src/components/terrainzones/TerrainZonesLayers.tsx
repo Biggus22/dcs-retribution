@@ -1,7 +1,6 @@
 import { useAppSelector } from "../../app/hooks";
 import { LatLngLiteral } from "leaflet";
-import { LayerGroup, Polygon } from "react-leaflet";
-import { MapOverlay } from "../mapcontrollayers/MapOverlay"
+import { LayerGroup, LayersControl, Polygon } from "react-leaflet";
 import { selectMapZones } from "../../api/mapZonesSlice";
 
 interface TerrainZoneLayerProps {
@@ -56,13 +55,13 @@ export default function TerrainZonesLayers() {
   }
   return (
     <>
-      <MapOverlay name="Inclusion zones">
+      <LayersControl.Overlay name="Inclusion zones">
         {inclusion}
-      </MapOverlay>
-      <MapOverlay name="Exclusion zones">
+      </LayersControl.Overlay>
+      <LayersControl.Overlay name="Exclusion zones">
         {exclusion}
-      </MapOverlay>
-      <MapOverlay name="Sea zones">{sea}</MapOverlay>
+      </LayersControl.Overlay>
+      <LayersControl.Overlay name="Sea zones">{sea}</LayersControl.Overlay>
     </>
   );
 }

@@ -273,10 +273,6 @@ class Loadout:
         }
         for flight_type, names in legacy_names.items():
             loadout_names[flight_type].extend(names)
-        # A recovery tanker flies the same buddy-store configuration as a theater
-        # tanker (e.g. the A-6E's D-704 pod), so fall back to the refueling
-        # loadout when no dedicated recovery loadout exists.
-        loadout_names[FlightType.RECOVERY].extend(loadout_names[FlightType.REFUELING])
         # A SEAD escort typically does not need a different loadout than a regular
         # SEAD flight, so fall back to SEAD if needed.
         loadout_names[FlightType.SEAD_ESCORT].extend(loadout_names[FlightType.SEAD])
