@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional, TYPE_CHECKING, Union, Dict
 
+from game.ato.flighttype import FlightType
 from game.commander.battlepositions import BattlePositions
 from game.commander.objectivefinder import ObjectiveFinder
 from game.db import GameDb
@@ -53,6 +54,7 @@ class PersistentContext:
 class TheaterState(WorldState["TheaterState"]):
     context: PersistentContext
     barcaps_needed: dict[ControlPoint, int]
+    planned_barcap_targets: list[MissionTarget]
     active_front_lines: list[FrontLine]
     front_line_stances: dict[FrontLine, Optional[CombatStance]]
     vulnerable_front_lines: list[FrontLine]
@@ -122,6 +124,7 @@ class TheaterState(WorldState["TheaterState"]):
         return TheaterState(
             context=self.context,
             barcaps_needed=dict(self.barcaps_needed),
+            planned_barcap_targets=list(self.planned_barcap_targets),
             active_front_lines=list(self.active_front_lines),
             front_line_stances=dict(self.front_line_stances),
             vulnerable_front_lines=list(self.vulnerable_front_lines),
@@ -199,6 +202,11 @@ class TheaterState(WorldState["TheaterState"]):
                 cp: 2 * barcap_rounds if cp.is_fleet else barcap_rounds
                 for cp in finder.vulnerable_control_points()
             },
+            planned_barcap_targets=[
+                package.target
+                for package in coalition.ato.packages
+                if package.primary_task is FlightType.BARCAP
+            ],
             active_front_lines=list(finder.front_lines()),
             front_line_stances={f: None for f in finder.front_lines()},
             vulnerable_front_lines=list(finder.front_lines()),

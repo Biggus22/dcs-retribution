@@ -210,6 +210,34 @@ class Settings:
         detail="Implicitly determines the number of BARCAPs planned by taking the mission duration"
         " and dividing it by the desired on-station time.",
     )
+    ownfor_barcap_min_separation_nm: int = bounded_int_option(
+        "OWNFOR BARCAP minimum separation (NM)",
+        page=CAMPAIGN_DOCTRINE_PAGE,
+        section=GENERAL_SECTION,
+        default=30,
+        min=0,
+        max=300,
+        detail=(
+            "Minimum distance between control points that receive auto-planned "
+            "BARCAPs. If another BARCAP has already been assigned within this "
+            "distance, no additional BARCAP will be planned at that control point. "
+            "0 disables the check."
+        ),
+    )
+    opfor_barcap_min_separation_nm: int = bounded_int_option(
+        "OPFOR BARCAP minimum separation (NM)",
+        page=CAMPAIGN_DOCTRINE_PAGE,
+        section=GENERAL_SECTION,
+        default=30,
+        min=0,
+        max=300,
+        detail=(
+            "Minimum distance between control points that receive auto-planned "
+            "BARCAPs. If another BARCAP has already been assigned within this "
+            "distance, no additional BARCAP will be planned at that control point. "
+            "0 disables the check."
+        ),
+    )
     desired_awacs_mission_duration: timedelta = minutes_option(
         "Desired AWACS on-station time",
         page=CAMPAIGN_DOCTRINE_PAGE,

@@ -234,9 +234,27 @@ class Package(RadioFrequencyContainer):
         raise RuntimeError("Could not find any airfield assigned to this package")
 
     @staticmethod
+    def _follow_on_tot(package: Package) -> datetime | None:
+        """Returns the TOT that puts a clone on-station when the source leaves.
+
+        Only CAP packages rotate. Other mission types are cloned at the same TOT
+        so that they can attack simultaneously.
+        """
+        if package.primary_task not in {FlightType.BARCAP, FlightType.TARCAP}:
+            return None
+        return package.mission_departure_time
+
+    @staticmethod
     def clone_package(package: Package) -> Package:
         clone = Package(package.target, package._db, package.auto_asap)
-        clone.time_over_target = deepcopy(package.time_over_target)
+        follow_on_tot = Package._follow_on_tot(package)
+        if follow_on_tot is not None:
+            clone.time_over_target = follow_on_tot
+            # The source may have been planned ASAP, but a follow-on clone must
+            # keep the slot that takes over when the source leaves station.
+            clone.auto_asap = False
+        else:
+            clone.time_over_target = deepcopy(package.time_over_target)
         for f in package.flights:
             cf = Flight.clone_flight(f)
             cf.flight_plan.layout = deepcopy(f.flight_plan.layout)
