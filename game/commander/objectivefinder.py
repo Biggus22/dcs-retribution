@@ -5,7 +5,7 @@ import math
 import operator
 from collections.abc import Iterable, Iterator
 from random import randint
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Optional, TypeVar, Union
 
 from game.ato.closestairfields import ClosestAirfields, ObjectiveDistanceCache
 from game.theater import (
@@ -20,6 +20,7 @@ from game.theater import (
     Player,
 )
 from game.ground_forces.ai_ground_planner import reserve_armor_for
+from game.commander.routethreat import RouteThreatAssessor
 from game.theater.theatergroundobject import (
     BuildingGroundObject,
     IadsGroundObject,
@@ -42,6 +43,75 @@ class ObjectiveFinder:
     def __init__(self, game: Game, is_player: Player) -> None:
         self.game = game
         self.is_player = is_player
+        self.assessor = RouteThreatAssessor()
+        self._enemy_air_threats: Optional[
+            list[Union[IadsGroundObject, NavalGroundObject]]
+        ] = None
+        self._friendly_cps: Optional[list[ControlPoint]] = None
+
+    @property
+    def route_threat_weight(self) -> int:
+        if self.is_player.is_blue:
+            return self.game.settings.ownfor_route_threat_weight
+        return self.game.settings.opfor_route_threat_weight
+
+    @property
+    def max_strike_depth_nm(self) -> int:
+        if self.is_player.is_blue:
+            return self.game.settings.ownfor_max_strike_depth_nm
+        return self.game.settings.opfor_max_strike_depth_nm
+
+    def friendly_cps(self) -> list[ControlPoint]:
+        if self._friendly_cps is None:
+            self._friendly_cps = list(self.friendly_control_points())
+        return self._friendly_cps
+
+    def within_strike_depth(self, target: MissionTarget) -> bool:
+        depth_nm = self.max_strike_depth_nm
+        if not depth_nm:
+            return True
+        friendly = self.friendly_cps()
+        if not friendly:
+            return True
+        min_dist = min(meters(target.distance_to(cp)).meters for cp in friendly)
+        return min_dist <= nautical_miles(depth_nm).meters
+
+    def enemy_air_threats(self) -> list[Union[IadsGroundObject, NavalGroundObject]]:
+        """All live enemy air defenses and ships, for route threat analysis."""
+        if self._enemy_air_threats is None:
+            threats: list[Union[IadsGroundObject, NavalGroundObject]] = []
+            for cp in self.enemy_control_points():
+                for ground_object in cp.ground_objects:
+                    if ground_object.is_dead:
+                        continue
+                    if isinstance(ground_object, (IadsGroundObject, NavalGroundObject)):
+                        threats.append(ground_object)
+            self._enemy_air_threats = threats
+        return self._enemy_air_threats
+
+    def route_threat_penalty(
+        self, target: MissionTarget, origin: ControlPoint
+    ) -> float:
+        """Ordering penalty for SAMs crossed by the ingress route to a target.
+
+        Heavy sites count double since they are more likely to kill a package
+        even if they only graze the corridor. Returns 0 when the route-threat
+        weight is disabled.
+        """
+        weight = self.route_threat_weight
+        if not weight:
+            return 0.0
+        margin = (
+            (100 - self.game.settings.ownfor_autoplanner_aggressiveness) / 100
+            if self.is_player.is_blue
+            else (100 - self.game.settings.opfor_autoplanner_aggressiveness) / 100
+        )
+        threats = self.assessor.route_threats_for_sites(
+            target, origin, self.enemy_air_threats(), margin
+        )
+        return nautical_miles(
+            weight * (2 * len(threats.heavy) + len(threats.light))
+        ).meters
 
     def enemy_air_defenses(self) -> Iterator[IadsGroundObject]:
         """Iterates over all enemy SAM sites."""
@@ -76,11 +146,16 @@ class ObjectiveFinder:
         self, targets: Iterable[MissionTargetType]
     ) -> Iterator[MissionTargetType]:
         target_ranges: list[tuple[MissionTargetType, float]] = []
+        friendly: list[ControlPoint] = self.friendly_cps()
+        if not friendly:
+            friendly = list(self.friendly_control_points())
         for target in targets:
-            ranges: list[float] = []
-            for cp in self.friendly_control_points():
-                ranges.append(target.distance_to(cp))
-            target_ranges.append((target, min(ranges)))
+            if not self.within_strike_depth(target):
+                continue
+            origin = min(friendly, key=lambda cp: target.distance_to(cp))
+            min_range = target.distance_to(origin)
+            cost = min_range + self.route_threat_penalty(target, origin)
+            target_ranges.append((target, cost))
 
         target_ranges = sorted(target_ranges, key=operator.itemgetter(1))
         for target, _range in target_ranges:
@@ -96,6 +171,7 @@ class ObjectiveFinder:
         # Building objectives are made of several individual TGOs (one per
         # building).
         found_targets: set[str] = set()
+        friendly = self.friendly_cps() or list(self.friendly_control_points())
         for enemy_cp in self.enemy_control_points():
             for ground_object in enemy_cp.ground_objects:
                 # TODO: Reuse ground_object.mission_types.
@@ -129,10 +205,18 @@ class ObjectiveFinder:
                     continue
                 if ground_object.name in found_targets:
                     continue
-                ranges: list[float] = []
-                for friendly_cp in self.friendly_control_points():
-                    ranges.append(ground_object.distance_to(friendly_cp))
-                targets.append((ground_object, min(ranges)))
+                if not self.within_strike_depth(ground_object):
+                    continue
+                strike_origin = min(
+                    friendly, key=lambda cp: ground_object.distance_to(cp)
+                )
+                targets.append(
+                    (
+                        ground_object,
+                        ground_object.distance_to(strike_origin)
+                        + self.route_threat_penalty(ground_object, strike_origin),
+                    )
+                )
                 found_targets.add(ground_object.name)
         targets = sorted(targets, key=operator.itemgetter(1))
         for target, _range in targets:

@@ -62,6 +62,7 @@ DIFFICULTY_PAGE = "Difficulty"
 AI_DIFFICULTY_SECTION = "AI Difficulty"
 MISSION_DIFFICULTY_SECTION = "Mission Difficulty"
 MISSION_RESTRICTIONS_SECTION = "Mission Restrictions"
+MISSION_PLANNING_SECTION = "Mission Planning"
 
 CAMPAIGN_MANAGEMENT_PAGE = "Campaign Management"
 
@@ -870,6 +871,78 @@ class Settings:
 
     # Mission Generator
     # Gameplay
+    ownfor_route_threat_gate: bool = boolean_option(
+        "OWNFOR route threat gate",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        MISSION_PLANNING_SECTION,
+        default=False,
+        detail=(
+            "Avoid planning targets whose ingress route crosses long-range "
+            "SAM (LORAD/MERAD) threat envelopes; the autoplanner plans DEAD "
+            "against the corridor first instead"
+        ),
+    )
+    opfor_route_threat_gate: bool = boolean_option(
+        "OPFOR route threat gate",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        MISSION_PLANNING_SECTION,
+        default=False,
+        detail=(
+            "Avoid planning targets whose ingress route crosses long-range "
+            "SAM (LORAD/MERAD) threat envelopes; the autoplanner plans DEAD "
+            "against the corridor first instead"
+        ),
+    )
+    ownfor_route_threat_weight: int = bounded_int_option(
+        "OWNFOR route threat weight",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        MISSION_PLANNING_SECTION,
+        default=0,
+        min=0,
+        max=100,
+        detail=(
+            "Distance penalty per shorter-range SAM crossed by the ingress "
+            "route when ordering targets (NM); 0 disables"
+        ),
+    )
+    opfor_route_threat_weight: int = bounded_int_option(
+        "OPFOR route threat weight",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        MISSION_PLANNING_SECTION,
+        default=0,
+        min=0,
+        max=100,
+        detail=(
+            "Distance penalty per shorter-range SAM crossed by the ingress "
+            "route when ordering targets (NM); 0 disables"
+        ),
+    )
+    ownfor_max_strike_depth_nm: int = bounded_int_option(
+        "OWNFOR max strike depth (NM)",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        MISSION_PLANNING_SECTION,
+        default=0,
+        min=0,
+        max=500,
+        detail=(
+            "Maximum distance from the nearest friendly control point for "
+            "autoplanned offensive targets; 0 disables. Limits how far into "
+            "enemy territory strikes are planned."
+        ),
+    )
+    opfor_max_strike_depth_nm: int = bounded_int_option(
+        "OPFOR max strike depth (NM)",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        MISSION_PLANNING_SECTION,
+        default=0,
+        min=0,
+        max=500,
+        detail=(
+            "Maximum distance from the nearest friendly control point for "
+            "autoplanned offensive targets; 0 disables. Limits how far into "
+            "enemy territory strikes are planned."
+        ),
+    )
     fast_forward_stop_condition: FastForwardStopCondition = choices_option(
         "Fast forward until",
         page=MISSION_GENERATOR_PAGE,
