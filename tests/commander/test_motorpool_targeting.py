@@ -51,7 +51,18 @@ def _game(
 ) -> object:
     return SimpleNamespace(
         theater=SimpleNamespace(controlpoints=controlpoints),
-        settings=SimpleNamespace(motorpool_enabled=enabled, motorpool_spawn_cap=cap),
+        settings=SimpleNamespace(
+            motorpool_enabled=enabled,
+            motorpool_spawn_cap=cap,
+            ownfor_route_threat_gate=False,
+            opfor_route_threat_gate=False,
+            ownfor_route_threat_weight=0,
+            opfor_route_threat_weight=0,
+            ownfor_max_strike_depth_nm=0,
+            opfor_max_strike_depth_nm=0,
+            ownfor_autoplanner_aggressiveness=50,
+            opfor_autoplanner_aggressiveness=50,
+        ),
     )
 
 
@@ -176,7 +187,19 @@ def test_motorpool_attack_precondition_fails_when_reserve_is_empty() -> None:
 
 def test_attack_motorpools_yields_bai_then_strike_per_motorpool() -> None:
     tgo = _motorpool_target(4)
-    state = SimpleNamespace(motorpool_targets=[tgo])
+    state = SimpleNamespace(
+        motorpool_targets=[tgo],
+        context=SimpleNamespace(
+            settings=SimpleNamespace(
+                ownfor_route_threat_gate=False,
+                opfor_route_threat_gate=False,
+                ownfor_max_strike_depth_nm=0,
+                opfor_max_strike_depth_nm=0,
+            ),
+            coalition=SimpleNamespace(player=Player.BLUE),
+            theater=SimpleNamespace(controlpoints=[]),
+        ),
+    )
     methods = list(AttackMotorpools().each_valid_method(state))  # type: ignore[arg-type]
     assert len(methods) == 2
     bai = methods[0][0]

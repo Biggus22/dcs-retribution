@@ -26,10 +26,38 @@ if TYPE_CHECKING:
 MissionTargetT = TypeVar("MissionTargetT", bound=MissionTarget)
 
 
+def route_threat_gate_enabled(state: TheaterState) -> bool:
+    settings = state.context.settings
+    if state.context.coalition.player.is_blue:
+        return settings.ownfor_route_threat_gate
+    return settings.opfor_route_threat_gate
+
+
+def corridor_blocked(state: TheaterState, target: MissionTarget) -> bool:
+    if not route_threat_gate_enabled(state):
+        return False
+    return state.context.route_assessor.route_threats(state, target).blocked
+
+
 @unique
 class RangeType(IntEnum):
     Detection = auto()
     Threat = auto()
+
+
+# Mission types whose ingress is checked by the route-threat gate. ANTISHIP is
+# excluded because naval targets move. DEAD is included so the planner rolls
+# the IADS back front-to-back instead of flying through multiple SAM belts to
+# reach a deep site.
+ROUTE_GATED_TASKS: set[FlightType] = {
+    FlightType.STRIKE,
+    FlightType.BAI,
+    FlightType.DEAD,
+    FlightType.ARMED_RECON,
+    FlightType.CAS,
+    FlightType.OCA_AIRCRAFT,
+    FlightType.OCA_RUNWAY,
+}
 
 
 # TODO: Refactor so that we don't need to call up to the mission planner.
@@ -49,6 +77,14 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
             and state.context.settings.auto_ato_behavior is AutoAtoBehavior.Disabled
         ):
             return False
+
+        # Propose flights first so the ingress gate can inspect the task type.
+        self.propose_flights()
+
+        if self.flights and self.flights[0].task in ROUTE_GATED_TASKS:
+            if not self.route_preconditions_met(state):
+                return False
+
         return self.fulfill_mission(state)
 
     def apply_effects(self, state: TheaterState) -> None:
@@ -103,7 +139,7 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
 
     def fulfill_mission(self, state: TheaterState) -> bool:
         color = "blue" if state.context.coalition.player.is_blue else "red"
-        self.propose_flights()
+        # Note: propose_flights() is already called in preconditions_met()
         fulfiller = PackageFulfiller(
             state.context.coalition,
             state.context.theater,
@@ -129,6 +165,29 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
         self.propose_flight(FlightType.SEAD_ESCORT, 2, EscortType.Sead)
         self.propose_flight(FlightType.ESCORT, 2, EscortType.AirToAir)
         self.propose_flight(FlightType.SEAD_SWEEP, 2, EscortType.Sead)
+
+    def register_corridor_threats(self, state: TheaterState) -> bool:
+        """Registers corridor SAMs with the state; returns True if blocked."""
+        task = self.flights[0].task if self.flights else None
+        threats = state.context.route_assessor.route_threats(state, self.target)
+        # For DEAD missions, exclude the target itself - you must enter its
+        # envelope to kill it; only other SAMs on the corridor block.
+        heavy = [s for s in threats.heavy if s is not self.target]
+        for site in heavy:
+            if site not in state.threatening_air_defenses:
+                state.threatening_air_defenses.append(site)
+        # Block when the corridor is heavily saturated. DEAD (rolling back the
+        # IADS) tolerates one more layer than strikes to avoid total starvation
+        # on dense belts.
+        threshold = 3 if task == FlightType.DEAD else 2
+        return len(heavy) >= threshold
+
+    def route_preconditions_met(self, state: TheaterState) -> bool:
+        """Hard-gates missions whose ingress crosses long-range SAM envelopes."""
+        if not route_threat_gate_enabled(state):
+            return True
+        blocked = self.register_corridor_threats(state)
+        return not blocked
 
     def iter_iads_ranges(
         self, state: TheaterState, range_type: RangeType

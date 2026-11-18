@@ -10,6 +10,7 @@ from typing import Optional, TYPE_CHECKING, Union, Dict
 
 from game.commander.battlepositions import BattlePositions
 from game.commander.objectivefinder import ObjectiveFinder
+from game.commander.routethreat import RouteThreatAssessor
 from game.db import GameDb
 from game.ground_forces.combat_stance import CombatStance
 from game.htn import WorldState
@@ -47,6 +48,9 @@ class PersistentContext:
     now: datetime
     settings: Settings
     tracer: MultiEventTracer
+    route_assessor: RouteThreatAssessor = dataclasses.field(
+        default_factory=RouteThreatAssessor
+    )
 
 
 @dataclass
