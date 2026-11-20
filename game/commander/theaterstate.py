@@ -33,6 +33,7 @@ from game.theater.theatergroundobject import (
     VehicleGroupGroundObject,
 )
 from game.threatzones import ThreatZones
+from shapely.geometry.base import BaseGeometry
 
 if TYPE_CHECKING:
     from game import Game
@@ -51,6 +52,9 @@ class PersistentContext:
     tracer: MultiEventTracer
     route_assessor: RouteThreatAssessor = dataclasses.field(
         default_factory=RouteThreatAssessor
+    )
+    barcap_zone_cache: dict[tuple[object, ...], BaseGeometry] = dataclasses.field(
+        default_factory=dict
     )
 
 
