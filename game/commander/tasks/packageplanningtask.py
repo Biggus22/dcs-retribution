@@ -10,6 +10,7 @@ from typing import Generic, Iterator, Optional, TYPE_CHECKING, TypeVar, Union
 
 from game.ato.flighttype import FlightType
 from game.ato.package import Package
+from game.commander.mission_types import limit_mission_types
 from game.commander.missionproposals import EscortType, ProposedFlight, ProposedMission
 from game.commander.packagefulfiller import PackageFulfiller
 from game.commander.tasks.theatercommandertask import TheaterCommanderTask
@@ -80,6 +81,10 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
 
         # Propose flights first so the ingress gate can inspect the task type.
         self.propose_flights()
+        self.flights = limit_mission_types(
+            self.flights,
+            state.context.settings.autoplanner_max_package_mission_types,
+        )
 
         if self.flights and self.flights[0].task in ROUTE_GATED_TASKS:
             if not self.route_preconditions_met(state):

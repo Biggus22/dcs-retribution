@@ -858,6 +858,19 @@ class Settings:
         max=100,
         detail="See 2-ship weight factor (WF4)",
     )
+    autoplanner_max_package_mission_types: int = bounded_int_option(
+        "Maximum distinct mission types per package",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        FLIGHT_PLANNER_AUTOMATION,
+        default=3,
+        min=2,
+        max=6,
+        detail=(
+            "Limits how many distinct flight types the autoplanner may put in a "
+            "single package. The primary flight and its escorts are kept first; "
+            "tankers, SEAD sweeps and secondary target flights are dropped."
+        ),
+    )
     primary_task_distance_factor: int = bounded_int_option(
         "Primary task distance weight (NM)",
         CAMPAIGN_MANAGEMENT_PAGE,
