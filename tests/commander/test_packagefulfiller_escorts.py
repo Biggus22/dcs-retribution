@@ -6,10 +6,11 @@ from game.ato.flighttype import FlightType
 from game.commander.packagefulfiller import PackageFulfiller
 
 
-def _fulfiller() -> PackageFulfiller:
+def _fulfiller() -> tuple[PackageFulfiller, MagicMock]:
     fulfiller = PackageFulfiller.__new__(PackageFulfiller)
-    fulfiller.coalition = MagicMock()
-    return fulfiller
+    coalition = MagicMock()
+    fulfiller.coalition = coalition
+    return fulfiller, coalition
 
 
 def _setup() -> tuple[MagicMock, MagicMock, MagicMock, set[FlightType]]:
@@ -25,7 +26,7 @@ def _setup() -> tuple[MagicMock, MagicMock, MagicMock, set[FlightType]]:
 
 
 def test_unavailable_carrier_escort_is_skipped_without_scrub() -> None:
-    fulfiller = _fulfiller()
+    fulfiller, coalition = _fulfiller()
     mission, flight, builder, missing_types = _setup()
 
     fulfiller.plan_flight(
@@ -34,15 +35,15 @@ def test_unavailable_carrier_escort_is_skipped_without_scrub() -> None:
 
     builder.plan_flight.assert_called_once()
     assert missing_types == set()
-    fulfiller.coalition.add_procurement_request.assert_not_called()
+    coalition.add_procurement_request.assert_not_called()
 
 
 def test_unavailable_land_escort_still_requests_procurement() -> None:
-    fulfiller = _fulfiller()
+    fulfiller, coalition = _fulfiller()
     mission, flight, builder, missing_types = _setup()
 
     fulfiller.plan_flight(mission, flight, builder, missing_types, 1)
 
     builder.plan_flight.assert_called_once()
     assert missing_types == {FlightType.ESCORT}
-    fulfiller.coalition.add_procurement_request.assert_called_once()
+    coalition.add_procurement_request.assert_called_once()
