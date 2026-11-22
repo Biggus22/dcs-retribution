@@ -50,6 +50,7 @@ class PackageBuilder:
         """
         target = self.package.target
         heli = False
+        carrier: Optional[ControlPoint] = None
         pf = self.package.primary_flight
         if pf:
             target = (
@@ -59,6 +60,8 @@ class PackageBuilder:
                 else target
             )
             heli = pf.is_helo
+            if pf.departure.is_carrier:
+                carrier = pf.departure
         squadron = self.air_wing.best_squadron_for(
             target,
             plan.task,
@@ -67,6 +70,7 @@ class PackageBuilder:
             this_turn=True,
             preferred_type=plan.preferred_type,
             ignore_range=ignore_range,
+            must_depart_from=carrier,
         )
         if squadron is None:
             return False

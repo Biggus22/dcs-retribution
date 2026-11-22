@@ -84,6 +84,7 @@ class PackageFulfiller:
         missing_types: Set[FlightType],
         purchase_multiplier: int,
         ignore_range: bool = False,
+        skip_on_failure: bool = False,
     ) -> None:
         target = mission.location
         pf = builder.package.primary_flight
@@ -94,6 +95,13 @@ class PackageFulfiller:
         ):
             target = pf.departure
         if not builder.plan_flight(flight, ignore_range):
+            if skip_on_failure:
+                logging.debug(
+                    "Skipping unavailable carrier-based %s escort for %s",
+                    flight.task,
+                    mission.location.name,
+                )
+                return
             heli = pf.is_helo if pf else False
             missing_types.add(flight.task)
             purchase_order = AircraftProcurementRequest(
@@ -227,6 +235,8 @@ class PackageFulfiller:
                 flight.recreate_flight_plan()
 
         needed_escorts = self.check_needed_escorts(builder)
+        primary = builder.package.primary_flight
+        skip_missing_escorts = primary is not None and primary.departure.is_carrier
         for escort in escorts:
             # This list was generated from the not None set, so this should be
             # impossible.
@@ -236,7 +246,12 @@ class PackageFulfiller:
             ):
                 with tracer.trace("Flight planning"):
                     self.plan_flight(
-                        mission, escort, builder, missing_types, purchase_multiplier
+                        mission,
+                        escort,
+                        builder,
+                        missing_types,
+                        purchase_multiplier,
+                        skip_on_failure=skip_missing_escorts,
                     )
 
         # Check again for unavailable aircraft. If the escort was required and

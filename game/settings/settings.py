@@ -858,6 +858,19 @@ class Settings:
         max=100,
         detail="See 2-ship weight factor (WF4)",
     )
+    autoplanner_max_package_mission_types: int = bounded_int_option(
+        "Maximum distinct mission types per package",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        FLIGHT_PLANNER_AUTOMATION,
+        default=3,
+        min=2,
+        max=6,
+        detail=(
+            "Limits how many distinct flight types the autoplanner may put in a "
+            "single package. The primary flight and its escorts are kept first; "
+            "tankers, SEAD sweeps and secondary target flights are dropped."
+        ),
+    )
     primary_task_distance_factor: int = bounded_int_option(
         "Primary task distance weight (NM)",
         CAMPAIGN_MANAGEMENT_PAGE,
@@ -867,6 +880,31 @@ class Settings:
         max=250,
         detail="A larger number will force the auto-planner to stick with squadrons that have a matching primary task."
         " A smaller number will ignore squadrons with a matching primary task that are too far out.",
+    )
+    autoplanner_capability_weight: int = bounded_int_option(
+        "Autoplanner capability weight",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        FLIGHT_PLANNER_AUTOMATION,
+        default=1,
+        min=0,
+        max=5,
+        detail=(
+            "How strongly the autoplanner prefers aircraft that are better suited "
+            "to the mission. Higher values favour more capable airframes even when "
+            "they are based farther away."
+        ),
+    )
+    autoplanner_range_stretch_weight: int = bounded_int_option(
+        "Autoplanner range stretch weight",
+        CAMPAIGN_MANAGEMENT_PAGE,
+        FLIGHT_PLANNER_AUTOMATION,
+        default=2,
+        min=0,
+        max=10,
+        detail=(
+            "Penalty for tasking an aircraft beyond half of its combat range. "
+            "Higher values discourage sending short-ranged aircraft across the map."
+        ),
     )
 
     # Mission Generator

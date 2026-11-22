@@ -493,6 +493,17 @@ class AircraftType(UnitType[Type[FlyingType]]):
                 capable.append(aircraft)
         return list(reversed(sorted(capable, key=lambda a: a.task_priority(task))))
 
+    @classmethod
+    @cache
+    def task_priority_range(cls, task: FlightType) -> tuple[int, int]:
+        priorities = [
+            aircraft.task_priority(task)
+            for aircraft in cls.priority_list_for_task(task)
+        ]
+        if not priorities:
+            return 0, 0
+        return min(priorities), max(priorities)
+
     def iter_task_capabilities(self) -> Iterator[FlightType]:
         yield from self.task_priorities
 

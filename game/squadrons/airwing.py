@@ -19,6 +19,9 @@ if TYPE_CHECKING:
     from .squadron import Squadron
 
 
+PRIMARY_TASK_WEIGHT = 0.25
+
+
 class AirWing:
     def __init__(self, player: Player, game: Game, faction: Faction) -> None:
         self.player = player
@@ -67,12 +70,17 @@ class AirWing:
         this_turn: bool,
         preferred_type: Optional[AircraftType] = None,
         ignore_range: bool = False,
+        must_depart_from: Optional[ControlPoint] = None,
     ) -> list[Squadron]:
         airfield_cache = ObjectiveDistanceCache.get_closest_airfields(location)
-        best_aircraft = AircraftType.priority_list_for_task(task)
+        best_aircraft = list(AircraftType.priority_list_for_task(task))
+        min_priority, max_priority = AircraftType.task_priority_range(task)
+        priority_range = max_priority - min_priority
         ordered: list[Squadron] = []
         for control_point in airfield_cache.operational_airfields:
             if control_point.captured != self.player:
+                continue
+            if must_depart_from is not None and control_point != must_depart_from:
                 continue
             capable_at_base = []
             squadrons = [
@@ -97,18 +105,26 @@ class AirWing:
                 )
             )
 
-        return sorted(
-            ordered,
-            key=lambda s: (
-                # This looks like the opposite of what we want because False sorts
-                # before True. Distance is also added,
-                # i.e. 75NM with primary task match is similar to non-primary with 0NM to target
-                int(s.primary_task != task)
-                + Distance.from_meters(s.location.distance_to(location)).nautical_miles
-                / self.settings.primary_task_distance_factor
-                + best_aircraft.index(s.aircraft) / len(best_aircraft),
-            ),
-        )
+        def score(squadron: Squadron) -> float:
+            distance = Distance.from_meters(
+                squadron.location.distance_to(location)
+            ).nautical_miles
+            combat_range = max(1.0, squadron.aircraft.max_mission_range.nautical_miles)
+            stretch = max(0.0, distance / combat_range - 0.5)
+            if priority_range:
+                capability = (
+                    max_priority - squadron.aircraft.task_priority(task)
+                ) / priority_range
+            else:
+                capability = 0.0
+            return (
+                distance / self.settings.primary_task_distance_factor
+                + self.settings.autoplanner_range_stretch_weight * stretch
+                + PRIMARY_TASK_WEIGHT * int(squadron.primary_task != task)
+                + self.settings.autoplanner_capability_weight * capability
+            )
+
+        return sorted(ordered, key=score)
 
     def best_squadron_for(
         self,
@@ -119,9 +135,17 @@ class AirWing:
         this_turn: bool,
         preferred_type: Optional[AircraftType] = None,
         ignore_range: bool = False,
+        must_depart_from: Optional[ControlPoint] = None,
     ) -> Optional[Squadron]:
         for squadron in self.best_squadrons_for(
-            location, task, size, heli, this_turn, preferred_type, ignore_range
+            location,
+            task,
+            size,
+            heli,
+            this_turn,
+            preferred_type,
+            ignore_range,
+            must_depart_from,
         ):
             return squadron
         return None
