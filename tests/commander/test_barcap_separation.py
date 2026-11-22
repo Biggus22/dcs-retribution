@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
 from dcs.mapping import Point
 from dcs.terrain import Terrain
 from shapely.geometry import Point as ShapelyPoint
+from shapely.geometry.base import BaseGeometry
 
+from game.commander.theaterstate import TheaterState
 from game.commander.tasks.packageplanningtask import PackagePlanningTask
 from game.commander.tasks.primitive import barcap as barcap_module
 from game.commander.tasks.primitive.barcap import (
@@ -17,6 +20,7 @@ from game.commander.tasks.primitive.barcap import (
 )
 from game.data.doctrine import COLDWAR_DOCTRINE
 from game.settings.settings import Settings
+from game.theater import MissionTarget
 from game.theater.player import Player
 from game.utils import nautical_miles
 
@@ -25,7 +29,7 @@ def _position(x: float, y: float) -> Point:
     return Point(x, y, MagicMock(spec=Terrain))
 
 
-def _circle(x: float, radius: float = 10.0):
+def _circle(x: float, radius: float = 10.0) -> BaseGeometry:
     return ShapelyPoint(x, 0).buffer(radius)
 
 
@@ -52,7 +56,9 @@ def test_control_radius_uses_doctrine_max_when_threat_is_far() -> None:
         context=SimpleNamespace(coalition=SimpleNamespace(doctrine=COLDWAR_DOCTRINE)),
         threat_zones=SimpleNamespace(all=ShapelyPoint(1000000, 0)),
     )
-    radius = barcap_control_radius(state, target)
+    radius = barcap_control_radius(
+        cast(TheaterState, state), cast(MissionTarget, target)
+    )
     expected = (
         COLDWAR_DOCTRINE.cap_max_distance_from_cp
         + COLDWAR_DOCTRINE.cap_engagement_range
@@ -66,9 +72,9 @@ def test_control_radius_collapses_to_engagement_range_near_threat() -> None:
         context=SimpleNamespace(coalition=SimpleNamespace(doctrine=COLDWAR_DOCTRINE)),
         threat_zones=SimpleNamespace(all=ShapelyPoint(0, 0)),
     )
-    assert barcap_control_radius(state, target) == (
-        COLDWAR_DOCTRINE.cap_engagement_range
-    )
+    assert barcap_control_radius(
+        cast(TheaterState, state), cast(MissionTarget, target)
+    ) == (COLDWAR_DOCTRINE.cap_engagement_range)
 
 
 def test_zone_is_cached_until_threat_zones_change(
@@ -86,7 +92,7 @@ def test_zone_is_cached_until_threat_zones_change(
         "get_closest_airfields",
         lambda _location: closest,
     )
-    cache: dict = {}
+    cache: dict[tuple[object, ...], BaseGeometry] = {}
     state = SimpleNamespace(
         context=SimpleNamespace(
             coalition=SimpleNamespace(doctrine=COLDWAR_DOCTRINE, player=Player.BLUE),
@@ -94,10 +100,12 @@ def test_zone_is_cached_until_threat_zones_change(
         ),
         threat_zones=SimpleNamespace(all=ShapelyPoint(1000000, 0)),
     )
-    first = barcap_module.barcap_zone(state, target)
-    assert barcap_module.barcap_zone(state, target) is first
+    zone_state = cast(TheaterState, state)
+    zone_target = cast(MissionTarget, target)
+    first = barcap_module.barcap_zone(zone_state, zone_target)
+    assert barcap_module.barcap_zone(zone_state, zone_target) is first
     state.threat_zones = SimpleNamespace(all=ShapelyPoint(2000000, 0))
-    assert barcap_module.barcap_zone(state, target) is not first
+    assert barcap_module.barcap_zone(zone_state, zone_target) is not first
 
 
 def _state(
@@ -118,7 +126,9 @@ def _state(
     return state
 
 
-def _mock_zones(monkeypatch: pytest.MonkeyPatch, zones: dict) -> None:
+def _mock_zones(
+    monkeypatch: pytest.MonkeyPatch, zones: dict[MissionTarget, BaseGeometry]
+) -> None:
     monkeypatch.setattr(
         barcap_module, "barcap_zone", lambda _state, target: zones[target]
     )
