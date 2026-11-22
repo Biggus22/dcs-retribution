@@ -211,32 +211,32 @@ class Settings:
         detail="Implicitly determines the number of BARCAPs planned by taking the mission duration"
         " and dividing it by the desired on-station time.",
     )
-    ownfor_barcap_min_separation_nm: int = bounded_int_option(
-        "OWNFOR BARCAP minimum separation (NM)",
+    ownfor_barcap_zone_overlap_tolerance: int = bounded_int_option(
+        "OWNFOR BARCAP zone overlap tolerance (%)",
         page=CAMPAIGN_DOCTRINE_PAGE,
         section=GENERAL_SECTION,
-        default=30,
+        default=25,
         min=0,
-        max=300,
+        max=100,
         detail=(
-            "Minimum distance between control points that receive auto-planned "
-            "BARCAPs. If another BARCAP has already been assigned within this "
-            "distance, no additional BARCAP will be planned at that control point. "
-            "0 disables the check."
+            "Maximum overlap between the doctrine-derived coverage zones of "
+            "auto-planned BARCAPs, as a percentage of the smaller zone's area. "
+            "The coverage zone is based on doctrine engagement range and does not "
+            "vary by aircraft type. 0 rejects any overlap; 100 disables the check."
         ),
     )
-    opfor_barcap_min_separation_nm: int = bounded_int_option(
-        "OPFOR BARCAP minimum separation (NM)",
+    opfor_barcap_zone_overlap_tolerance: int = bounded_int_option(
+        "OPFOR BARCAP zone overlap tolerance (%)",
         page=CAMPAIGN_DOCTRINE_PAGE,
         section=GENERAL_SECTION,
-        default=30,
+        default=25,
         min=0,
-        max=300,
+        max=100,
         detail=(
-            "Minimum distance between control points that receive auto-planned "
-            "BARCAPs. If another BARCAP has already been assigned within this "
-            "distance, no additional BARCAP will be planned at that control point. "
-            "0 disables the check."
+            "Maximum overlap between the doctrine-derived coverage zones of "
+            "auto-planned BARCAPs, as a percentage of the smaller zone's area. "
+            "The coverage zone is based on doctrine engagement range and does not "
+            "vary by aircraft type. 0 rejects any overlap; 100 disables the check."
         ),
     )
     desired_awacs_mission_duration: timedelta = minutes_option(
