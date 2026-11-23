@@ -81,6 +81,9 @@ class Squadron:
     purchased_aircraft: int = field(init=False, hash=False, compare=False, default=0)
 
     use_livery_set: bool = False  # if livery-set should be used when present
+    #: Reserved squadrons are unavailable to AI autoplanning but remain usable
+    #: for manually planned player missions.
+    player_reserved: bool = False
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         if "id" not in state:
@@ -95,6 +98,8 @@ class Squadron:
             state["destroyed_aircraft"] = 0
         if "purchased_aircraft" not in state:
             state["purchased_aircraft"] = 0
+        if "player_reserved" not in state:
+            state["player_reserved"] = False
         self.__dict__.update(state)
 
     def __str__(self) -> str:
@@ -355,6 +360,8 @@ class Squadron:
         return self.aircraft.capable_of(task)
 
     def can_auto_assign(self, task: FlightType) -> bool:
+        if self.player_reserved:
+            return False
         return task in self.auto_assignable_mission_types
 
     def can_auto_assign_mission(

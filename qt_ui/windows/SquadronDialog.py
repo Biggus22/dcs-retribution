@@ -334,6 +334,17 @@ class SquadronDialog(QDialog):
         auto_assigned_tasks = AutoAssignedTaskControls(squadron_model)
         left_column.addLayout(auto_assigned_tasks)
 
+        self.player_reserved_checkbox = QCheckBox("Player reserved")
+        self.player_reserved_checkbox.setChecked(
+            squadron_model.squadron.player_reserved
+        )
+        self.player_reserved_checkbox.setToolTip(
+            "Reserved squadrons are never used by AI autoplanning. They remain "
+            "available for manually planned player missions."
+        )
+        self.player_reserved_checkbox.toggled.connect(self.on_player_reserved_toggled)
+        left_column.addWidget(self.player_reserved_checkbox)
+
         right_column = QVBoxLayout()
         columns.addLayout(right_column)
 
@@ -558,3 +569,6 @@ class SquadronDialog(QDialog):
         if task is None:
             raise RuntimeError("Selected task cannot be None")
         self.squadron.primary_task = task
+
+    def on_player_reserved_toggled(self, checked: bool) -> None:
+        self.squadron.player_reserved = checked

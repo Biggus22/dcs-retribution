@@ -312,6 +312,13 @@ class SquadronConfigurationBox(QGroupBox):
         button_row.addStretch()
 
         right_column = QVBoxLayout()
+        self.player_reserved_checkbox = QCheckBox("Player reserved")
+        self.player_reserved_checkbox.setChecked(squadron.player_reserved)
+        self.player_reserved_checkbox.setToolTip(
+            "Reserved squadrons are never used by AI autoplanning. They remain "
+            "available for manually planned player missions."
+        )
+        right_column.addWidget(self.player_reserved_checkbox)
         self.mission_types = MissionTypeControls(squadron)
         right_column.addLayout(self.mission_types)
         right_column.addStretch()
@@ -327,6 +334,7 @@ class SquadronConfigurationBox(QGroupBox):
             self.livery_selector.setCurrentIndex(index)
             self.max_size_selector.setValue(self.squadron.max_size)
             self.base_selector.setCurrentText(self.squadron.location.name)
+            self.player_reserved_checkbox.setChecked(self.squadron.player_reserved)
             self.player_list.setText(
                 "<br />".join(p.name for p in self.claim_players_from_squadron())
             )
@@ -442,6 +450,7 @@ class SquadronConfigurationBox(QGroupBox):
             raise RuntimeError("Base cannot be none")
         self.squadron.assign_to_base(base)
         self.return_players_to_squadron()
+        self.squadron.player_reserved = self.player_reserved_checkbox.isChecked()
 
         # Also update the auto assignable mission types
         self.squadron.set_auto_assignable_mission_types(
@@ -870,6 +879,7 @@ class AirWingConfigurationDialog(QDialog):
                     "aircraft": [name],
                     "aircraft_type": s.aircraft.display_name,
                     "size": s.max_size,
+                    "player_reserved": s.player_reserved,
                 }
                 if squadrons.get(key):
                     squadrons[key].append(entry)

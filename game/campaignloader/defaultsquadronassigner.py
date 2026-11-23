@@ -50,6 +50,7 @@ class DefaultSquadronAssigner:
                     self.coalition,
                     self.game,
                 )
+                squadron.player_reserved = squadron_config.player_reserved
                 squadron.set_auto_assignable_mission_types(
                     squadron_config.auto_assignable
                 )
