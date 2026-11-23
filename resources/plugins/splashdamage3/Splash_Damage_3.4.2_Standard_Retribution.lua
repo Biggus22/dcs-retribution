@@ -789,12 +789,14 @@ explTable = {
     ["AKD-10"] = { explosive = 10 }, --drone
 	
     --*** ANTI-RADAR MISSILE (ARM) ***
-    ["AGM_88C"] = { explosive = 69 },
+        ["AGM_88C"] = { explosive = 69 },
     ["AGM_88"] = { explosive = 69 },
     ["AGM_122"] = { explosive = 12 },
     ["LD-10"] = { explosive = 75 },
     ["AGM_45A"] = { explosive = 66 },
-	["AGM_45B"] = { explosive = 66 },
+    ["AGM_45B"] = { explosive = 66 },
+    ["AGM_78A"] = { explosive = 97 },
+    ["AGM_78B"] = { explosive = 97 },
     ["X_58"] = { explosive = 149 },
     ["X_25MP"] = { explosive = 90 },
     ["X_31P"]    = { explosive = 90,  shaped_charge = false },
