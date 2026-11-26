@@ -6,7 +6,7 @@ import random
 from abc import abstractmethod
 from dataclasses import dataclass, field
 from enum import IntEnum, auto, unique
-from typing import Generic, Iterator, Optional, TYPE_CHECKING, TypeVar, Union
+from typing import ClassVar, Generic, Iterator, Optional, TYPE_CHECKING, TypeVar, Union
 
 from game.ato.flighttype import FlightType
 from game.ato.package import Package
@@ -65,6 +65,8 @@ ROUTE_GATED_TASKS: set[FlightType] = {
 # Bypass type checker due to https://github.com/python/mypy/issues/5374
 @dataclass
 class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
+    allowed_in_defensive_only: ClassVar[bool] = False
+
     target: MissionTargetT
     flights: list[ProposedFlight] = field(init=False)
     package: Optional[Package] = field(init=False, default=None)
@@ -73,11 +75,15 @@ class PackagePlanningTask(TheaterCommanderTask, Generic[MissionTargetT]):
         self.flights = []
 
     def preconditions_met(self, state: TheaterState) -> bool:
-        if (
-            state.context.coalition.player.is_blue
-            and state.context.settings.auto_ato_behavior is AutoAtoBehavior.Disabled
-        ):
-            return False
+        if state.context.coalition.player.is_blue:
+            behavior = state.context.settings.auto_ato_behavior
+            if behavior is AutoAtoBehavior.Disabled:
+                return False
+            if (
+                behavior is AutoAtoBehavior.DefensiveOnly
+                and not self.allowed_in_defensive_only
+            ):
+                return False
 
         # Propose flights first so the ingress gate can inspect the task type.
         self.propose_flights()
