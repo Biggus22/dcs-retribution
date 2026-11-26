@@ -194,7 +194,7 @@ class Squadron:
         preference = self.settings.auto_ato_behavior
 
         # No preference, so the first pilot is fine.
-        if preference is AutoAtoBehavior.Default:
+        if preference in (AutoAtoBehavior.Default, AutoAtoBehavior.DefensiveOnly):
             return self.available_pilots.pop()
 
         prefer_players = preference is AutoAtoBehavior.Prefer

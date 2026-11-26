@@ -21,6 +21,7 @@ Views = ForcedOptions.Views
 @unique
 class AutoAtoBehavior(Enum):
     Disabled = "Disabled"
+    DefensiveOnly = "Defensive only (CAP, AEWC, tankers, recovery)"
     Never = "Never assign player pilots"
     Default = "No preference"
     Prefer = "Prefer player pilots"

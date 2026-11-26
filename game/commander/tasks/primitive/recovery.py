@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from game.ato.flighttype import FlightType
 from game.commander.tasks.packageplanningtask import PackagePlanningTask
@@ -12,6 +13,8 @@ MARGIN = 4  # assume 4 aircraft can land without refueling
 
 @dataclass
 class PlanRecovery(PackagePlanningTask[ControlPoint]):
+    allowed_in_defensive_only: ClassVar[bool] = True
+
     def preconditions_met(self, state: TheaterState) -> bool:
         if (
             state.context.coalition.player.is_blue

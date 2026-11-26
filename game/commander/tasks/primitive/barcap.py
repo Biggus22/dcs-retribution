@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional
+from typing import ClassVar, TYPE_CHECKING, Optional
 
 from shapely.geometry import LineString, Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
@@ -117,6 +117,8 @@ def _zones_overlap_too_much(
 
 @dataclass
 class PlanBarcap(PackagePlanningTask[ControlPoint]):
+    allowed_in_defensive_only: ClassVar[bool] = True
+
     max_orders: int
 
     def _overlap_tolerance(self, state: TheaterState) -> int:
