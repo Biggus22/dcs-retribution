@@ -30,6 +30,10 @@
 * **[UX]** Add the ability to filter campaigns by version, map, and performance
 * **[Engine]** Bump campaign version to 10.9 for motorpool support
 * **[Modding]** Update UH-60L mod to v2.1.5 including MH-60L DAP
+* **[Campaign]** New campaign: Syria - Anatolian Reach, by RetLab, with the blue faction trimmed from Starfire's USA-Israel 2000
+* **[Campaign]** New campaign: Germany - Fulda Gap 1985 (Cold War Germany map), by RetLab, built on Starfire's Crossing the Rubicon, SAM sites from Carsten's Cold War Germany Framework
+* **[Campaign]** New campaign: Afghanistan - Red Bear 1985, by RetLab, with scenery targets from Starfire's Graveyard of Empires and Clash of the Titans
+* **[Campaign]** New campaign: Germany - Northern Shield 1988 (Cold War Germany map), by RetLab, built on Starfire's Crossing the Rubicon, SAM sites from Carsten's Cold War Germany Framework
 
 ## Fixes
 * **[Mod Support]** Fix SA-10B/S-300PS sites never spawning at all: High Digit SAMs 2.1.0 dropped the whole S-300PS family, DCS silently discards a unit type it cannot resolve, and Retribution went on believing the site was alive. Now uses the stock S-300PS.
